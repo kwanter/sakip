@@ -1,0 +1,16 @@
+docker-compose.dev.yml
+  h_00672522f4dbdd 1-22
+docker-compose.yml
+  h_00672522f4dbdd 13-16,53-56,58-60,129-130,169-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2c0efc84277d2d493df8389d6c4f838104acb04",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
