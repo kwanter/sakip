@@ -1,0 +1,41 @@
+app/Services/AdminService.php
+  s_bf6296f6c1ef07::t_81207ee5abb69f 11,43-44,98,100,134,137,149-150
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 99,119-123,135-136
+tests/Feature/AdminRoleEscalationTest.php
+  s_bf6296f6c1ef07::t_07fb35839ba683 6,33-34
+app/Http/Requests/Admin/UpdatePermissionsRequest.php
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 19-20
+app/Policies/UserPolicy.php
+  s_bf6296f6c1ef07::t_81207ee5abb69f 5,42-52,65,105,112
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 106-111
+  s_bf6296f6c1ef07::t_4e6abe1b70dec2 113
+app/Http/Requests/Admin/UpdateRolesRequest.php
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 19-20
+app/Http/Controllers/Admin/UserManagementController.php
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 6-7,139,143,155,159
+  s_bf6296f6c1ef07::t_81207ee5abb69f 113-114,141,157,177
+  s_bf6296f6c1ef07::t_acc2637412ef1e 142
+  s_bf6296f6c1ef07::t_8f71a062f86cc6 158
+  s_bf6296f6c1ef07::t_e6bfecd33c1458 178
+app/Http/Controllers/Admin/RoleManagementController.php
+  s_bf6296f6c1ef07::t_807ff88beba68b 123
+  s_bf6296f6c1ef07::t_5d13066475aaed 5,52-57,107-112,124-125,157-162
+  s_bf6296f6c1ef07::t_96fb0d8e450af8 9,65-66,168
+  s_bf6296f6c1ef07::t_59d993ec2f4dd9 169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9894947cc6c41783ba86357f2e0105fae66dc332",
+  "prompts": {},
+  "sessions": {
+    "s_bf6296f6c1ef07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128d7-0bed-7e51-9b28-514f3ec17462",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
