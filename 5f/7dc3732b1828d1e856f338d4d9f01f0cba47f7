@@ -1,0 +1,19 @@
+tests/Feature/AdminPermissionLifecycleTest.php
+  s_c450e1540fcda9::t_94d381a1e153b4 1-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5f7dc3732b1828d1e856f338d4d9f01f0cba47f7",
+  "prompts": {},
+  "sessions": {
+    "s_c450e1540fcda9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_e9240dd3fffet33Op3bFzld0RF",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
