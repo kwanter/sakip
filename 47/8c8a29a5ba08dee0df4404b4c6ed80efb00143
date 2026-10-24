@@ -1,0 +1,22 @@
+app/Services/Export/CellSanitizer.php
+  h_00672522f4dbdd 1-22
+app/Services/Export/CsvExportService.php
+  h_00672522f4dbdd 64
+app/Services/Export/ExcelExportService.php
+  h_00672522f4dbdd 157
+app/Services/ReportGenerationService.php
+  h_00672522f4dbdd 10,64,96-97
+tests/Unit/ExportFormulaInjectionTest.php
+  h_00672522f4dbdd 5-6,8-13,21-24,54-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "478c8a29a5ba08dee0df4404b4c6ed80efb00143",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
