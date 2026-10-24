@@ -1,0 +1,35 @@
+tests/Feature/AdminAccessDelegationTest.php
+  s_bf6296f6c1ef07::t_a2bde7e89d86b6 116-147,243-278,387-391,393-400,402-404,584-591
+  s_bf6296f6c1ef07::t_ca458350d27b87 1-9,12-115,148-242,279-349,354-386,405-420,564-583,602,608-609
+  s_bf6296f6c1ef07::t_5e9e16f77c9a3a 392,401
+  s_bf6296f6c1ef07::t_07fb35839ba683 10-11,421-502,592-601,603-607
+  s_bf6296f6c1ef07::t_43a588856c3c5e 503-550,552-563
+  s_bf6296f6c1ef07::t_f664b6f61dafd7 551
+  s_bf6296f6c1ef07::t_da6448c3bbbac3 350-353
+  s_bf6296f6c1ef07::t_1c23d8e85f5b01 610-612
+tests/Feature/AdminProtectedAccountTest.php
+  s_bf6296f6c1ef07::t_072c565a77387a 134,152-156
+  s_bf6296f6c1ef07::t_2ff192da0b895f 271-292
+  s_bf6296f6c1ef07::t_ec330e98598924 11-12,16,193-270,293-333
+  s_bf6296f6c1ef07::t_07fb35839ba683 338-339
+  s_bf6296f6c1ef07::t_577bdde0d3c458 10,334-337,340-458
+  s_bf6296f6c1ef07::t_ed441abfa90041 42,53
+  s_bf6296f6c1ef07::t_cd6e690a2a149a 1-9,13-15,17-41,43-52,54-133,135-151,157-192,459-460
+  s_bf6296f6c1ef07::t_13ee1a7f815a65 461-463
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13625c9d02d931b5ad2b5f7b7f58d561ad08d7b5",
+  "prompts": {},
+  "sessions": {
+    "s_bf6296f6c1ef07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128d7-0bed-7e51-9b28-514f3ec17462",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
