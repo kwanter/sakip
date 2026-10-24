@@ -1,0 +1,18 @@
+app/Console/Commands/AddSakipPermissions.php
+  h_00672522f4dbdd 207-209
+app/Http/Controllers/Sakip/SakipDashboardController.php
+  h_00672522f4dbdd 102-105,107,152-156,168-172
+tests/Feature/SakipDashboardMetricsIsolationTest.php
+  h_00672522f4dbdd 1-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c44cb0ddf48c61daa48bc49e79a9c90c026d89ec",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
