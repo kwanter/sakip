@@ -1,0 +1,19 @@
+app/Http/Requests/Sakip/ProgramFormRequest.php
+  s_6e864032d1521e::t_9628a8469fff71 36,39-45,49,115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2370934a41ce38fe072e439a7b87766232677243",
+  "prompts": {},
+  "sessions": {
+    "s_6e864032d1521e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_e9bef94c0ffeeMfO4uk0ZZhZLt",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
