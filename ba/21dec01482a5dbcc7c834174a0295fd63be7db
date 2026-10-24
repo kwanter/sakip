@@ -1,0 +1,21 @@
+docs/ARCHITECTURE.md
+  s_bf6296f6c1ef07::t_46e6630044aeb0 224-237
+  s_bf6296f6c1ef07::t_807ff88beba68b 238-249
+  s_bf6296f6c1ef07::t_6cf6ec9628fbdc 214-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ba21dec01482a5dbcc7c834174a0295fd63be7db",
+  "prompts": {},
+  "sessions": {
+    "s_bf6296f6c1ef07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128d7-0bed-7e51-9b28-514f3ec17462",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
