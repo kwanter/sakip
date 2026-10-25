@@ -1,0 +1,16 @@
+CONTEXT.md
+  h_00672522f4dbdd 41-54
+docs/prd/prd-evidence-integrity-locking.md
+  h_00672522f4dbdd 1-313
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e883728dd4de810133f33188cb415884ea035a6",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
