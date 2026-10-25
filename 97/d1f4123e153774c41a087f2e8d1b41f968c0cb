@@ -1,0 +1,19 @@
+plan/plan-bugfix-security-v1.0.md
+  s_adfdb3a7a478fa::t_e57e8ebfca50bc 1-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "97d1f4123e153774c41a087f2e8d1b41f968c0cb",
+  "prompts": {},
+  "sessions": {
+    "s_adfdb3a7a478fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128b5-1240-7b01-b483-396198a87c6d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
