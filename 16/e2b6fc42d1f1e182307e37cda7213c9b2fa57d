@@ -1,0 +1,23 @@
+.agents/instructions/memory.instructions.md
+  s_bf6296f6c1ef07::t_c6ed17319bbca5 590-653
+  s_bf6296f6c1ef07::t_3093c1164a2cf9 654-718,721-722
+  s_bf6296f6c1ef07::t_fe48d996fc03b0 719-720
+  s_bf6296f6c1ef07::t_9e7a993e96310b 534-584,588-589
+  s_bf6296f6c1ef07::t_2b2bd4b99da7c2 585-587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16e2b6fc42d1f1e182307e37cda7213c9b2fa57d",
+  "prompts": {},
+  "sessions": {
+    "s_bf6296f6c1ef07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128d7-0bed-7e51-9b28-514f3ec17462",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
