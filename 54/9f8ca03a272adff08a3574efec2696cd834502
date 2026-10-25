@@ -1,0 +1,39 @@
+docs/review/slice-3-green-2026-10-11.md
+  s_bf6296f6c1ef07::t_4f339b3af06cab 1-81,83-113,116-166,169-171
+  s_bf6296f6c1ef07::t_4680be791668ac 82,114-115
+  s_bf6296f6c1ef07::t_3093c1164a2cf9 167-168
+docs/review/slice-1-green-2026-10-11.md
+  s_bf6296f6c1ef07::t_2e1c6042c8029b 1-174
+tests/Feature/AdminReservedRoleTest.php
+  s_bf6296f6c1ef07::t_b19a31ff9391a5 328-388,402-411
+  s_bf6296f6c1ef07::t_4bde120bbcbe8a 1-10,13-34,37-80,82-136,138-146,148-170,172-177,179-327,389-401,412-413
+  s_bf6296f6c1ef07::t_76f11a2bff8131 11-12,35-36,81,137,147,171,178
+docs/review/slice-2-red-2026-10-11.md
+  s_bf6296f6c1ef07::t_8c2371976bd693 85,193
+  s_bf6296f6c1ef07::t_13271f795d7cfd 1-82,86-87,89-192,194-230
+  s_bf6296f6c1ef07::t_314f4fd0c18143 83-84,88
+docs/review/slice-2-green-2026-10-11.md
+  s_bf6296f6c1ef07::t_57db9ce9452814 1-192,195-198
+  s_bf6296f6c1ef07::t_c6ed17319bbca5 193-194
+docs/review/slice-3-red-2026-10-11.md
+  s_bf6296f6c1ef07::t_1b8540ac80c852 1-202,204-231
+  s_bf6296f6c1ef07::t_b0d2a83e60675e 203
+docs/review/slice-1-red-2026-10-11.md
+  s_bf6296f6c1ef07::t_5bf07f20d32c75 1-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "549f8ca03a272adff08a3574efec2696cd834502",
+  "prompts": {},
+  "sessions": {
+    "s_bf6296f6c1ef07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a128d7-0bed-7e51-9b28-514f3ec17462",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
