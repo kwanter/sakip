@@ -1,0 +1,16 @@
+app/Http/Controllers/Admin/PermissionManagementController.php
+  h_00672522f4dbdd 24-109,123,176-182
+tests/Feature/AdminPermissionLifecycleTest.php
+  h_00672522f4dbdd 10,128-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4e16db4519110e194b41fbb3978565704aeb460",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
