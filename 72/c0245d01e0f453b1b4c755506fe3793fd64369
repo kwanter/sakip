@@ -1,0 +1,16 @@
+.agents/instructions/memory.instructions.md
+  h_00672522f4dbdd 21
+docs/retro/retro-security-closeout-2026-10-25.md
+  h_00672522f4dbdd 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "72c0245d01e0f453b1b4c755506fe3793fd64369",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
