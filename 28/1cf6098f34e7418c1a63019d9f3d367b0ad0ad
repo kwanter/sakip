@@ -1,0 +1,18 @@
+.agents/instructions/memory.instructions.md
+  h_00672522f4dbdd 21
+CONSTRAINTS.md
+  h_00672522f4dbdd 14,29-30
+docs/retro/retro-security-remediation-2026-10-25.md
+  h_00672522f4dbdd 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "281cf6098f34e7418c1a63019d9f3d367b0ad0ad",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
