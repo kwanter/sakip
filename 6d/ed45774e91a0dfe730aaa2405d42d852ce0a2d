@@ -1,0 +1,38 @@
+app/Http/Controllers/Sakip/KegiatanController.php
+  h_00672522f4dbdd 194-200
+app/Http/Controllers/Sakip/ProgramController.php
+  h_00672522f4dbdd 241,243-250
+app/Http/Controllers/Sakip/ReportController.php
+  h_00672522f4dbdd 22,249-258,267
+app/Http/Controllers/Sakip/SakipDashboardController.php
+  h_00672522f4dbdd 12,122-126,128,137-138,140-141,183-185
+app/Http/Controllers/Sakip/SasaranStrategisController.php
+  h_00672522f4dbdd 22-29,199,201-208
+app/Policies/SasaranStrategisPolicy.php
+  h_00672522f4dbdd 41-43
+database/seeders/RolesAndPermissionsSeeder.php
+  h_00672522f4dbdd 67-72,102,128,138
+docs/ARCHITECTURE.md
+  h_00672522f4dbdd 263-264
+tests/Feature/AdminPermissionLifecycleTest.php
+  h_00672522f4dbdd 159-162
+tests/Feature/AjaxCascadeIsolationTest.php
+  h_00672522f4dbdd 1-207
+tests/Feature/MasterDataInstitutionIsolationTest.php
+  h_00672522f4dbdd 152-186
+tests/Feature/ReportTemplateInstitutionIsolationTest.php
+  h_00672522f4dbdd 122-147
+tests/Feature/SakipDashboardMetricsIsolationTest.php
+  h_00672522f4dbdd 70-83,87,98-109,150-153,162-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ded45774e91a0dfe730aaa2405d42d852ce0a2d",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
