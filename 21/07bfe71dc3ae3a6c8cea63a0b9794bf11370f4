@@ -1,0 +1,20 @@
+app/Providers/AppServiceProvider.php
+  h_00672522f4dbdd 5,8,11,14-15,18,35,182,188,194
+app/Services/EvidenceDocumentService.php
+  h_00672522f4dbdd 10,14,17,77,271,293-294,327,537,594,650,654,678
+app/Services/Export/ExcelExportService.php
+  h_00672522f4dbdd 121-123,125
+app/Services/PerformanceDataService.php
+  h_00672522f4dbdd 13-14,31-40,249-250,252-258,262,344,366,550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2107bfe71dc3ae3a6c8cea63a0b9794bf11370f4",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
