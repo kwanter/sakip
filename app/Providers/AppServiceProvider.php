@@ -2,20 +2,24 @@
 
 namespace App\Providers;
 
+use App\Models\Assessment;
 use App\Models\AssessmentCriterion;
 use App\Models\AuditLog;
+use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\Kegiatan;
+use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Program;
+use App\Models\Report;
+// SAKIP Models
 use App\Models\SasaranStrategis;
 use App\Models\Target;
+// SAKIP Policies
 use App\Models\User;
 use App\Policies\AssessmentCriterionPolicy;
-// SAKIP Models
 use App\Policies\AssessmentPolicy;
 use App\Policies\AuditLogPolicy;
-// SAKIP Policies
 use App\Policies\EvidenceDocumentPolicy;
 use App\Policies\InstansiPolicy;
 use App\Policies\KegiatanPolicy;
@@ -28,6 +32,7 @@ use App\Policies\SakipPolicy;
 use App\Policies\SasaranStrategisPolicy;
 use App\Policies\TargetPolicy;
 use App\View\Composers\SidebarQueueBadgeComposer;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -174,19 +179,19 @@ class AppServiceProvider extends ServiceProvider
 
         // Blade directives for roles and permissions
         Blade::if('role', function ($role) {
-            $user = auth()->user();
+            $user = Auth::user();
 
             return $user && $user->hasRole($role);
         });
 
         Blade::if('anyrole', function (...$roles) {
-            $user = auth()->user();
+            $user = Auth::user();
 
             return $user && $user->hasAnyRole($roles);
         });
 
         Blade::if('permission', function ($permission) {
-            $user = auth()->user();
+            $user = Auth::user();
 
             return $user && $user->hasPermission($permission);
         });

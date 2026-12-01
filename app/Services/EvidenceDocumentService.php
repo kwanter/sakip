@@ -7,11 +7,14 @@ use App\Models\Assessment;
 use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
 use App\Models\PerformanceData;
+use App\Models\User;
 use App\Traits\SortsSafely;
 use Exception;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -71,7 +74,7 @@ class EvidenceDocumentService
                 'file_type' => $file->getClientMimeType(),
                 'file_extension' => $file->getClientOriginalExtension(),
                 'description' => $data['description'] ?? null,
-                'uploaded_by' => auth()->id(),
+                'uploaded_by' => Auth::id(),
                 'uploaded_at' => now(),
                 'validation_status' => 'pending',
                 'validation_notes' => null,
@@ -265,7 +268,7 @@ class EvidenceDocumentService
             $evidence->update([
                 'validation_status' => $status,
                 'validation_notes' => $notes,
-                'validated_by' => auth()->id(),
+                'validated_by' => Auth::id(),
                 'validated_at' => now(),
             ]);
 
@@ -287,8 +290,8 @@ class EvidenceDocumentService
      */
     public function deleteEvidence(EvidenceDocument $evidence): bool
     {
-        $user = auth()->user();
-        if ($user && $user->instansi_id !== null && $user->instansi_id !== $evidence->instansi_id
+        $user = Auth::user();
+        if ($user instanceof User && $user->instansi_id !== null && $user->instansi_id !== $evidence->instansi_id
             && ! $user->hasRole(SystemRoles::SUPER_ADMIN)) {
             abort(403, 'Cannot delete evidence from another institution.');
         }
@@ -321,7 +324,7 @@ class EvidenceDocumentService
      */
     protected function resolveTenantScope(mixed $requested): mixed
     {
-        $user = auth()->user();
+        $user = Auth::user();
         if ($user === null || $user->instansi_id === null) {
             return $requested ?: null;
         }
@@ -531,7 +534,7 @@ class EvidenceDocumentService
             }
         } catch (Exception $e) {
             // Log error but don't fail the upload
-            \Log::error('Failed to process evidence document', [
+            Log::error('Failed to process evidence document', [
                 'evidence_id' => $evidence->id,
                 'error' => $e->getMessage(),
             ]);
@@ -588,7 +591,7 @@ class EvidenceDocumentService
     {
         // This would typically use ImageMagick or GD library
         // For now, we'll just log that thumbnail generation is needed
-        \Log::info('Thumbnail generation needed for evidence document', [
+        Log::info('Thumbnail generation needed for evidence document', [
             'evidence_id' => $evidence->id,
             'file_path' => $evidence->file_path,
         ]);
@@ -644,11 +647,11 @@ class EvidenceDocumentService
     {
         // This would typically use a notification service
         // For now, we'll just log the notification
-        \Log::info('Evidence validation notification', [
+        Log::info('Evidence validation notification', [
             'evidence_id' => $evidence->id,
             'old_status' => $oldStatus,
             'new_status' => $newStatus,
-            'validated_by' => auth()->id(),
+            'validated_by' => Auth::id(),
         ]);
     }
 
@@ -672,7 +675,7 @@ class EvidenceDocumentService
     protected function logActivity(string $action, EvidenceDocument $evidence, string $description): void
     {
         AuditLog::create([
-            'user_id' => auth()->id(),
+            'user_id' => Auth::id(),
             'instansi_id' => $evidence->instansi_id,
             'module' => 'sakip',
             'action' => $action.'_evidence',

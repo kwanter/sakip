@@ -118,9 +118,11 @@ class ExcelExportService
             }
         }
 
-        // Auto-size all columns
+        // Auto-size all columns. getColumnIterator() yields Column objects,
+        // which expose only getColumnIndex(); the sizing API lives on
+        // ColumnDimension, so setAutoSize() has to be called through it.
         foreach ($sheet->getColumnIterator() as $column) {
-            $column->setAutoSize(true);
+            $sheet->getColumnDimension($column->getColumnIndex())->setAutoSize(true);
         }
 
         $this->saveFile($spreadsheet, $filename);

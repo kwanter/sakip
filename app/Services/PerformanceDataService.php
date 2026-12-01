@@ -10,6 +10,8 @@ use App\Traits\ClearsCacheByKey;
 use App\Traits\SortsSafely;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -26,10 +28,16 @@ class PerformanceDataService
     public function submitPerformanceData(array $data): PerformanceData
     {
         return DB::transaction(function () use ($data) {
-            // Validate data
-            $validator = $this->validatePerformanceData($data);
-            if ($validator->fails()) {
-                throw new Exception('Validation failed: '.$validator->errors()->first());
+            // Validate data. validatePerformanceDataRules() returns the
+            // ['valid', 'errors', 'warnings'] contract these callers expect;
+            // the previous call passed an array to the model-typed validator
+            // and then called ->fails() on its array return value.
+            $validation = $this->validatePerformanceDataRules($data);
+            if (! $validation['valid']) {
+                // Flattened so the message is right whichever shape the rule
+                // list has: the flat string list validatePerformanceDataRules()
+                // returns today, or Laravel's usual field => [messages].
+                throw new Exception('Validation failed: '.implode(', ', Arr::flatten($validation['errors'])));
             }
 
             // Check if data already exists for this period
@@ -238,21 +246,20 @@ class PerformanceDataService
      */
     public function validateSubmission(array $data): array
     {
-        $validator = $this->validatePerformanceData($data);
+        return $this->validatePerformanceDataRules($data);
+    }
 
-        if ($validator->fails()) {
-            return [
-                'valid' => false,
-                'errors' => $validator->errors()->toArray(),
-            ];
-        }
-
-        // Additional business logic validation
-        $businessValidation = $this->validateBusinessRules($data);
+    /**
+     * Validate performance data submission (legacy shape, kept for callers
+     * that expect the explicit key list).
+     */
+    public function validateSubmissionLegacy(array $data): array
+    {
+        $businessValidation = $this->validatePerformanceDataRules($data);
 
         return [
             'valid' => $businessValidation['valid'],
-            'errors' => array_merge($validator->errors()->toArray(), $businessValidation['errors']),
+            'errors' => $businessValidation['errors'],
             'warnings' => $businessValidation['warnings'] ?? [],
         ];
     }
@@ -334,7 +341,7 @@ class PerformanceDataService
             'collection_method' => $data['collection_method'] ?? null,
             'notes' => $data['notes'] ?? null,
             'validation_status' => 'pending',
-            'submitted_by' => auth()->id(),
+            'submitted_by' => Auth::id(),
             'submitted_at' => now(),
         ]);
     }
@@ -356,7 +363,7 @@ class PerformanceDataService
             'validation_notes' => null,
             'validated_by' => null,
             'validated_at' => null,
-            'updated_by' => auth()->id(),
+            'updated_by' => Auth::id(),
         ]);
 
         return $existingData;
@@ -540,7 +547,7 @@ class PerformanceDataService
     protected function logActivity(string $action, PerformanceData $performanceData, string $description): void
     {
         AuditLog::create([
-            'user_id' => auth()->id(),
+            'user_id' => Auth::id(),
             'instansi_id' => $performanceData->performanceIndicator->instansi_id,
             'module' => 'sakip',
             'activity' => $action.'_performance_data',
