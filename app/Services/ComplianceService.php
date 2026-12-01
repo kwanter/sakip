@@ -5,12 +5,76 @@ namespace App\Services;
 use App\Models\Assessment;
 use App\Models\AuditLog;
 use App\Models\PerformanceData;
+use App\Support\ReportingPeriod;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ComplianceService
 {
+    /**
+     * Resolve a period selector into an inclusive [start, end] range for
+     * performance_data.period, which stores YYYY-MM (and, in some legacy
+     * paths, Y-m-d).
+     *
+     * The upper bound carries a day suffix so that the legacy Y-m-d form
+     * stays inside the range: under string comparison '2026-12-01' sorts
+     * after '2026-12', and a bare month upper bound would drop it.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function periodRange($period): array
+    {
+        if ($period === null || $period === '') {
+            [$start, $end] = ReportingPeriod::default()->performancePeriodRange();
+
+            return [$start, $end.'-31'];
+        }
+
+        $period = (string) $period;
+
+        if (preg_match('/^\d{4}$/', $period)) {
+            return [$period.'-01', $period.'-12-31'];
+        }
+
+        if (preg_match('/^\d{4}-\d{2}$/', $period)) {
+            return [$period, $period.'-31'];
+        }
+
+        return [$period, $period];
+    }
+
+    /**
+     * Compliance status for one institution, as consumed by the
+     * sakip.api.compliance-status endpoint.
+     */
+    public function getComplianceStatus($institutionId, $period = null): array
+    {
+        // A super admin carries no instansi_id and therefore has no compliance
+        // scope. Answer with an explicit empty result instead of querying
+        // performance data for institution null.
+        if ($institutionId === null || $institutionId === '') {
+            return [
+                'overall_score' => null,
+                'total_violations' => 0,
+                'violations' => [],
+                'recommendations' => [],
+                'checks_performed' => [],
+                'period' => null,
+                'available' => false,
+            ];
+        }
+
+        $range = $this->periodRange($period);
+        $result = $this->runComplianceCheck($institutionId, $period);
+
+        return array_merge($result, [
+            'period' => $range[0] === $range[1] ? $range[0] : $range[0].' .. '.$range[1],
+            'available' => true,
+        ]);
+    }
+
     /**
      * Run comprehensive compliance check
      */
@@ -24,10 +88,12 @@ class ComplianceService
             'checks_performed' => [],
         ];
 
+        $range = $this->periodRange($period);
+
         // Data completeness check
         $dataCompleteness = $this->checkDataCompleteness(
             $institutionId,
-            $period,
+            $range,
         );
         $results['checks_performed'][] = 'data_completeness';
         if ($dataCompleteness['violations']) {
@@ -41,7 +107,7 @@ class ComplianceService
         }
 
         // Data quality check
-        $dataQuality = $this->checkDataQuality($institutionId, $period);
+        $dataQuality = $this->checkDataQuality($institutionId, $range);
         $results['checks_performed'][] = 'data_quality';
         if ($dataQuality['violations']) {
             $results['violations'] = array_merge(
@@ -54,7 +120,7 @@ class ComplianceService
         // Assessment compliance check
         $assessmentCompliance = $this->checkAssessmentCompliance(
             $institutionId,
-            $period,
+            $range,
         );
         $results['checks_performed'][] = 'assessment_compliance';
         if ($assessmentCompliance['violations']) {
@@ -70,7 +136,7 @@ class ComplianceService
         // Evidence compliance check
         $evidenceCompliance = $this->checkEvidenceCompliance(
             $institutionId,
-            $period,
+            $range,
         );
         $results['checks_performed'][] = 'evidence_compliance';
         if ($evidenceCompliance['violations']) {
@@ -102,7 +168,7 @@ class ComplianceService
     /**
      * Check data completeness
      */
-    private function checkDataCompleteness($institutionId, $period)
+    private function checkDataCompleteness($institutionId, array $range)
     {
         $violations = [];
 
@@ -118,7 +184,7 @@ class ComplianceService
                 'performance_indicator_id',
                 $indicator->id,
             )
-                ->where('period', $period)
+                ->whereBetween('period', $range)
                 ->first();
 
             if (! $performanceData) {
@@ -150,7 +216,7 @@ class ComplianceService
     /**
      * Check data quality
      */
-    private function checkDataQuality($institutionId, $period)
+    private function checkDataQuality($institutionId, array $range)
     {
         $violations = [];
 
@@ -159,8 +225,8 @@ class ComplianceService
         ) use ($institutionId) {
             $query->where('instansi_id', $institutionId);
         })
-            ->where('period', $period)
-            ->with(['indicator'])
+            ->whereBetween('period', $range)
+            ->with(['indicator', 'evidenceDocuments'])
             ->get();
 
         foreach ($performanceData as $data) {
@@ -180,7 +246,7 @@ class ComplianceService
             }
 
             // Check evidence
-            if ($data->evidence->count() === 0) {
+            if ($data->evidenceDocuments->count() === 0) {
                 $violations[] = [
                     'type' => 'missing_evidence',
                     'severity' => 'medium',
@@ -214,30 +280,30 @@ class ComplianceService
     /**
      * Check assessment compliance
      */
-    private function checkAssessmentCompliance($institutionId, $period)
+    private function checkAssessmentCompliance($institutionId, array $range)
     {
         $violations = [];
 
         $assessments = Assessment::whereHas('performanceData', function (
             $query,
-        ) use ($institutionId, $period) {
+        ) use ($institutionId, $range) {
             $query
                 ->whereHas('indicator', function ($q) use ($institutionId) {
                     $q->where('instansi_id', $institutionId);
                 })
-                ->where('period', $period);
+                ->whereBetween('period', $range);
         })->get();
 
         // Check for overdue assessments
         $overdueThreshold = Carbon::now()->subDays(30);
         $pendingAssessments = Assessment::whereHas('performanceData', function (
             $query,
-        ) use ($institutionId, $period) {
+        ) use ($institutionId, $range) {
             $query
                 ->whereHas('indicator', function ($q) use ($institutionId) {
                     $q->where('instansi_id', $institutionId);
                 })
-                ->where('period', $period);
+                ->whereBetween('period', $range);
         })
             ->where('status', 'pending')
             ->where('created_at', '<', $overdueThreshold)
@@ -261,7 +327,7 @@ class ComplianceService
     /**
      * Check evidence compliance
      */
-    private function checkEvidenceCompliance($institutionId, $period)
+    private function checkEvidenceCompliance($institutionId, array $range)
     {
         $violations = [];
 
@@ -270,13 +336,13 @@ class ComplianceService
         ) use ($institutionId) {
             $query->where('instansi_id', $institutionId);
         })
-            ->where('period', $period)
-            ->with(['evidence'])
+            ->whereBetween('period', $range)
+            ->with(['evidenceDocuments'])
             ->get();
 
         foreach ($performanceData as $data) {
             // Check evidence quality
-            foreach ($data->evidence as $evidence) {
+            foreach ($data->evidenceDocuments as $evidence) {
                 if ($evidence->file_size > 10 * 1024 * 1024) {
                     // 10MB
                     $violations[] = [
@@ -343,7 +409,7 @@ class ComplianceService
         try {
             // Log the fix attempt
             AuditLog::create([
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'action' => 'fix_compliance_violation',
                 'entity_type' => 'compliance',
                 'entity_id' => $violationId,

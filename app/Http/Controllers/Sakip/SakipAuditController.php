@@ -3,16 +3,14 @@
 namespace App\Http\Controllers\Sakip;
 
 use App\Http\Controllers\Controller;
-use App\Models\Assessment;
 use App\Models\AuditLog;
-use App\Models\PerformanceIndicator;
-use App\Models\Report;
 use App\Policies\AuditLogPolicy;
 use App\Services\ComplianceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -136,7 +134,7 @@ class SakipAuditController extends Controller
                 ),
             );
         } catch (\Exception $e) {
-            \Log::error('Audit index error: '.$e->getMessage());
+            Log::error('Audit index error: '.$e->getMessage());
 
             return back()->with(
                 'error',
@@ -185,171 +183,11 @@ class SakipAuditController extends Controller
                 ),
             );
         } catch (\Exception $e) {
-            \Log::error('Show audit log error: '.$e->getMessage());
+            Log::error('Show audit log error: '.$e->getMessage());
 
             return back()->with(
                 'error',
                 'Terjadi kesalahan saat memuat detail log audit.',
-            );
-        }
-    }
-
-    /**
-     * Display compliance dashboard
-     */
-    public function compliance(Request $request)
-    {
-        $this->authorize('viewCompliance', AuditLog::class);
-
-        try {
-            $user = Auth::user();
-            $instansiId = $user->instansi_id;
-            $currentYear = Carbon::now()->year;
-
-            // Get compliance status
-            $complianceStatus = $this->complianceService->getComplianceStatus(
-                $instansiId,
-            );
-
-            // Get compliance metrics
-            $complianceMetrics = $this->complianceService->getComplianceMetrics(
-                $instansiId,
-                $currentYear,
-            );
-
-            // Get compliance history
-            $complianceHistory = $this->complianceService->getComplianceHistory(
-                $instansiId,
-                $currentYear - 2,
-                $currentYear,
-            );
-
-            // Get pending compliance issues
-            $pendingIssues = $this->complianceService->getPendingComplianceIssues(
-                $instansiId,
-            );
-
-            // Get overdue indicators
-            $overdueIndicators = $this->getOverdueIndicators($instansiId);
-
-            // Get missing data indicators
-            $missingDataIndicators = $this->getMissingDataIndicators(
-                $instansiId,
-                $currentYear,
-            );
-
-            // Get incomplete assessments
-            $incompleteAssessments = $this->getIncompleteAssessments(
-                $instansiId,
-                $currentYear,
-            );
-
-            return view(
-                'sakip.audit.compliance',
-                compact(
-                    'complianceStatus',
-                    'complianceMetrics',
-                    'complianceHistory',
-                    'pendingIssues',
-                    'overdueIndicators',
-                    'missingDataIndicators',
-                    'incompleteAssessments',
-                    'currentYear',
-                ),
-            );
-        } catch (\Exception $e) {
-            \Log::error('Compliance dashboard error: '.$e->getMessage());
-
-            return back()->with(
-                'error',
-                'Terjadi kesalahan saat memuat dashboard kepatuhan.',
-            );
-        }
-    }
-
-    /**
-     * Generate compliance report
-     */
-    public function generateComplianceReport(Request $request)
-    {
-        $this->authorize('generateComplianceReport', AuditLog::class);
-
-        $validator = Validator::make($request->all(), [
-            'report_type' => 'required|in:summary,detailed,comparative',
-            'period' => 'required|in:monthly,quarterly,semester,annual',
-            'year' => 'required|integer|min:2020|max:'.Carbon::now()->year,
-            'include_recommendations' => 'nullable|boolean',
-            'include_benchmarks' => 'nullable|boolean',
-            'format' => 'required|in:pdf,excel',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
-        }
-
-        try {
-            $user = Auth::user();
-            $instansiId = $user->instansi_id;
-
-            // Generate compliance report
-            $report = $this->complianceService->generateComplianceReport(
-                $instansiId,
-                $request->get('report_type'),
-                $request->get('period'),
-                $request->get('year'),
-                $request->only([
-                    'include_recommendations',
-                    'include_benchmarks',
-                    'format',
-                ]),
-            );
-
-            // Log the activity
-            AuditLog::create([
-                'user_id' => $user->id,
-                'instansi_id' => $instansiId,
-                'action' => 'GENERATE_COMPLIANCE_REPORT',
-                'module' => 'SAKIP',
-                'description' => "Menghasilkan laporan kepatuhan ({$request->get(
-                    'report_type',
-                )} - {$request->get('period')} {$request->get('year')})",
-                'old_values' => null,
-                'new_values' => [
-                    'report_type' => $request->get('report_type'),
-                    'period' => $request->get('period'),
-                    'year' => $request->get('year'),
-                ],
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Laporan kepatuhan berhasil dibuat.',
-                'data' => [
-                    'file_path' => $report['file_path'],
-                    'download_url' => route(
-                        'sakip.audit.download-compliance-report',
-                        ['file' => $report['file_name']],
-                    ),
-                ],
-            ]);
-        } catch (\Exception $e) {
-            \Log::error(
-                'Generate compliance report error: '.$e->getMessage(),
-            );
-
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat membuat laporan kepatuhan.',
-                ],
-                500,
             );
         }
     }
@@ -467,7 +305,7 @@ class SakipAuditController extends Controller
                 ],
             ]);
         } catch (\Exception $e) {
-            \Log::error('Export audit logs error: '.$e->getMessage());
+            Log::error('Export audit logs error: '.$e->getMessage());
 
             return response()->json(
                 [
@@ -502,7 +340,7 @@ class SakipAuditController extends Controller
                 'data' => $statistics,
             ]);
         } catch (\Exception $e) {
-            \Log::error('Get audit statistics error: '.$e->getMessage());
+            Log::error('Get audit statistics error: '.$e->getMessage());
 
             return response()->json(
                 [
@@ -534,7 +372,7 @@ class SakipAuditController extends Controller
                 'data' => $complianceStatus,
             ]);
         } catch (\Exception $e) {
-            \Log::error('Get compliance status error: '.$e->getMessage());
+            Log::error('Get compliance status error: '.$e->getMessage());
 
             return response()->json(
                 [
@@ -576,7 +414,7 @@ class SakipAuditController extends Controller
                 'data' => $result,
             ]);
         } catch (\Exception $e) {
-            \Log::error('Run compliance check error: '.$e->getMessage());
+            Log::error('Run compliance check error: '.$e->getMessage());
 
             return response()->json(
                 [
@@ -767,63 +605,6 @@ class SakipAuditController extends Controller
         }
 
         return $checks;
-    }
-
-    /**
-     * Get overdue indicators
-     */
-    private function getOverdueIndicators($instansiId)
-    {
-        $currentDate = Carbon::now();
-
-        return PerformanceIndicator::where('instansi_id', $instansiId)
-            ->whereHas('targets', function ($q) use ($currentDate) {
-                $q->where('target_date', '<', $currentDate)->where(
-                    'status',
-                    '!=',
-                    'completed',
-                );
-            })
-            ->with([
-                'targets' => function ($q) use ($currentDate) {
-                    $q->where('target_date', '<', $currentDate)->where(
-                        'status',
-                        '!=',
-                        'completed',
-                    );
-                },
-            ])
-            ->get();
-    }
-
-    /**
-     * Get missing data indicators
-     */
-    private function getMissingDataIndicators($instansiId, $year)
-    {
-        return PerformanceIndicator::where('instansi_id', $instansiId)
-            ->whereDoesntHave('performanceData', function ($q) use ($year) {
-                $q->whereYear('period', $year);
-            })
-            ->where('is_mandatory', true)
-            ->get();
-    }
-
-    /**
-     * Get incomplete assessments
-     */
-    private function getIncompleteAssessments($instansiId, $year)
-    {
-        return Assessment::whereHas(
-            'performanceData.performanceIndicator',
-            function ($q) use ($instansiId) {
-                $q->where('instansi_id', $instansiId);
-            },
-        )
-            ->whereYear('created_at', $year)
-            ->where('status', 'pending')
-            ->with(['performanceData.performanceIndicator'])
-            ->get();
     }
 
     /**
