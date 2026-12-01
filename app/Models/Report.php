@@ -242,13 +242,33 @@ class Report extends Model
      */
     public function getPeriodDisplayAttribute()
     {
-        if (in_array($this->report_type, ['monthly', 'quarterly'])) {
-            return date('F Y', strtotime($this->period.'-01'));
-        } elseif ($this->report_type === 'annual') {
-            return date('Y', strtotime($this->period.'-01-01'));
+        $period = trim((string) $this->period);
+
+        // strtotime() cannot parse a quarter and returns false, which made
+        // date() render the 1970 epoch for every quarterly report. Handle the
+        // YYYY-Qn form before anything reaches strtotime().
+        if (preg_match('/^(\d{4})-Q([1-4])$/', $period, $matches)) {
+            $numerals = ['I', 'II', 'III', 'IV'];
+
+            return 'Triwulan '.$numerals[(int) $matches[2] - 1].' '.$matches[1];
         }
 
-        return $this->period;
+        // Anything strtotime() cannot read has to fall back to the stored
+        // value rather than be formatted: date('F Y', false) is the epoch, not
+        // the period.
+        if (in_array($this->report_type, ['monthly', 'quarterly'])) {
+            $timestamp = strtotime($period.'-01');
+
+            return $timestamp === false ? $period : date('F Y', $timestamp);
+        }
+
+        if ($this->report_type === 'annual') {
+            $timestamp = strtotime($period.'-01-01');
+
+            return $timestamp === false ? $period : date('Y', $timestamp);
+        }
+
+        return $period;
     }
 
     /**
