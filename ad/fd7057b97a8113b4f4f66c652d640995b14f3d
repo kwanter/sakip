@@ -1,0 +1,18 @@
+app/Http/Controllers/Admin/UserManagementController.php
+  h_00672522f4dbdd 15,107,162
+app/Providers/AppServiceProvider.php
+  h_00672522f4dbdd 26,48-59
+tests/Feature/AuditExportAndPasswordPolicyTest.php
+  h_00672522f4dbdd 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adfd7057b97a8113b4f4f66c652d640995b14f3d",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
