@@ -1,0 +1,16 @@
+app/Services/ReportCalculationService.php
+  h_00672522f4dbdd 182-186,213
+tests/Feature/ReportCalculationQueryTest.php
+  h_00672522f4dbdd 152-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6d20c9f62328d6f5c56295fdc7592acb9da9d959",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
