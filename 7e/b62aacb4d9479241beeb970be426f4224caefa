@@ -1,0 +1,26 @@
+.env.example
+  h_00672522f4dbdd 73-76
+app/Http/Controllers/Sakip/SakipAuditController.php
+  h_00672522f4dbdd 10,42,423-439
+app/Policies/AuditLogPolicy.php
+  h_00672522f4dbdd 5,20-26,35,52-65
+config/sakip.php
+  h_00672522f4dbdd 173-178
+database/seeders/RolesAndPermissionsSeeder.php
+  h_00672522f4dbdd 64
+tests/Feature/AuditExportAndPasswordPolicyTest.php
+  h_00672522f4dbdd 5,14-21,102-125
+tests/Feature/AuditLogScopeTest.php
+  h_00672522f4dbdd 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7eb62aacb4d9479241beeb970be426f4224caefa",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
