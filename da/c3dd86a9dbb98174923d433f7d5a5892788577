@@ -1,0 +1,140 @@
+app/Http/Controllers/Admin/MaintenanceController.php
+  h_00672522f4dbdd 6,128,212
+app/Http/Controllers/Admin/RoleManagementController.php
+  h_00672522f4dbdd 141
+app/Http/Controllers/AdminController.php
+  h_00672522f4dbdd 12,17,190,199,219
+app/Http/Controllers/Controller.php
+  h_00672522f4dbdd 7-8,11,29,67,70,97,123,152,170
+app/Http/Controllers/DocumentationController.php
+  h_00672522f4dbdd 5-6,12
+app/Http/Controllers/FeedbackController.php
+  h_00672522f4dbdd 5,7,14,24
+app/Http/Controllers/HelpController.php
+  h_00672522f4dbdd 5-6,12
+app/Http/Controllers/LegalController.php
+  h_00672522f4dbdd 5-6,12,22,32,42
+app/Http/Controllers/Sakip/SakipAuditController.php
+  h_00672522f4dbdd 119
+app/Http/Middleware/SecureFileUploadMiddleware.php
+  h_00672522f4dbdd 7,10,114,136,138,333
+app/Http/Middleware/SecurityHeadersMiddleware.php
+  h_00672522f4dbdd 14
+app/Http/Requests/Admin/StoreUserRequest.php
+  h_00672522f4dbdd 5,20
+app/Http/Requests/Admin/UpdatePermissionsRequest.php
+  h_00672522f4dbdd 5,20
+app/Http/Requests/Admin/UpdateRolesRequest.php
+  h_00672522f4dbdd 5,20
+app/Http/Requests/Sakip/DataCollectionFormRequest.php
+  h_00672522f4dbdd 7,30
+app/Http/Requests/Sakip/GenerateReportRequest.php
+  h_00672522f4dbdd 5,20
+app/Http/Requests/Sakip/KegiatanFormRequest.php
+  h_00672522f4dbdd 7,32
+app/Http/Requests/Sakip/StorePerformanceIndicatorRequest.php
+  h_00672522f4dbdd 5,7,24,50
+app/Models/EvidenceDocument.php
+  h_00672522f4dbdd 10,224-225
+app/Models/Scopes/InstansiScope.php
+  h_00672522f4dbdd 5-6,32-33
+app/Models/Target.php
+  h_00672522f4dbdd 5,215
+app/Policies/AuditLogPolicy.php
+  h_00672522f4dbdd 9,31,46,70,80,90
+app/Policies/SakipDashboardPolicy.php
+  h_00672522f4dbdd 7,16,31,43,53,63
+app/Policies/SakipPolicy.php
+  h_00672522f4dbdd 7,16,26,36,46,56,66
+app/Providers/AppServiceProvider.php
+  h_00672522f4dbdd 5,9,11,13-15,18,23,27-29,37,84-85,89-90,100-101,106-107,116,119,147,151,155,159,163,167
+app/Providers/TelescopeServiceProvider.php
+  h_00672522f4dbdd 7-9,18,24,35,50,59,69,101
+app/Services/AssessmentService.php
+  h_00672522f4dbdd 9-10,19-20
+app/Services/DataValidationService.php
+  h_00672522f4dbdd 19-23
+app/Services/DropdownCacheService.php
+  h_00672522f4dbdd 9,29,41,55,67,90,105
+app/Services/EvidenceDocumentService.php
+  h_00672522f4dbdd 5,10,20,292
+app/Services/Export/CsvExportService.php
+  h_00672522f4dbdd 76
+app/Services/Export/ExcelExportService.php
+  h_00672522f4dbdd 6,11,132,169,213
+app/Services/Import/CsvImportService.php
+  h_00672522f4dbdd 10,24
+app/Services/PerformanceDataService.php
+  h_00672522f4dbdd 9-10,18-19
+app/Services/PerformanceIndicatorService.php
+  h_00672522f4dbdd 9-10,18-19
+app/Services/ReportGenerationService.php
+  h_00672522f4dbdd 13,149-150
+app/Services/ReportService.php
+  h_00672522f4dbdd 11,21
+app/Services/SakipDashboardService.php
+  h_00672522f4dbdd 5,359
+app/Services/TargetService.php
+  h_00672522f4dbdd 8-9,17-18
+app/Services/Validation/PerformanceDataValidator.php
+  h_00672522f4dbdd 6,243-244,259,261
+bootstrap/app.php
+  h_00672522f4dbdd 3-5,9-12,23,29,33-37,39,43,45,47,49,56
+bootstrap/providers.php
+  h_00672522f4dbdd 3-6,8-10
+config/auth.php
+  h_00672522f4dbdd 3-4,67
+config/database.php
+  h_00672522f4dbdd 4,63,85
+config/permission.php
+  h_00672522f4dbdd 3-6,20,31,143,190
+database/factories/AssessmentCriterionFactory.php
+  h_00672522f4dbdd 11
+database/factories/AssessmentFactory.php
+  h_00672522f4dbdd 11
+database/factories/EvidenceDocumentFactory.php
+  h_00672522f4dbdd 11
+database/factories/PerformanceDataFactory.php
+  h_00672522f4dbdd 12
+database/factories/PerformanceIndicatorFactory.php
+  h_00672522f4dbdd 11
+database/factories/ReportFactory.php
+  h_00672522f4dbdd 11
+database/factories/TargetFactory.php
+  h_00672522f4dbdd 11
+database/factories/UserFactory.php
+  h_00672522f4dbdd 5,11
+database/migrations/2025_10_17_034246_create_permission_tables.php
+  h_00672522f4dbdd 19,22,136
+database/seeders/SystemSettingsSeeder.php
+  h_00672522f4dbdd 5,19,25
+routes/api.php
+  h_00672522f4dbdd 4-5,14,16
+routes/web.php
+  h_00672522f4dbdd 3,11-20,64,70,76,83,88,95,130,136,142,148,154,158,164,170,174,178,182,193,419-420,426
+routes/web_sakip.php
+  h_00672522f4dbdd 14,91,95,99,103,107,111,117,121,125
+tests/Feature/AdminTenantIsolationTest.php
+  h_00672522f4dbdd 7,11,64,66
+tests/Feature/IndicatorTenantBindingTest.php
+  h_00672522f4dbdd 7,114
+tests/Feature/ReportGenerationServicePeriodTest.php
+  h_00672522f4dbdd 6,9,11,105,111,131,158
+tests/Feature/SakipDashboardMetricsIsolationTest.php
+  h_00672522f4dbdd 10,101
+tests/TestCase.php
+  h_00672522f4dbdd 5,8-9,24,32,37
+tests/Unit/ExportFormulaInjectionTest.php
+  h_00672522f4dbdd 5,8,85-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dac3dd86a9dbb98174923d433f7d5a5892788577",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
