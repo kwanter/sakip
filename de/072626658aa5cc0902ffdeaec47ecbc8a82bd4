@@ -1,0 +1,16 @@
+app/Http/Middleware/SecureFileUploadMiddleware.php
+  h_00672522f4dbdd 12-21,116-117,323-329,335-337,339-342,345,347-349,351-363,365-366,372-391
+tests/Unit/SecureFileUploadMiddlewareTest.php
+  h_00672522f4dbdd 1-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de072626658aa5cc0902ffdeaec47ecbc8a82bd4",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
