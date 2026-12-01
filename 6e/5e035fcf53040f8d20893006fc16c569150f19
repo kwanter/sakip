@@ -1,0 +1,18 @@
+resources/views/layouts/app.blade.php
+  h_00672522f4dbdd 26,29,32,311,314,317-318
+resources/views/layouts/modern.blade.php
+  h_00672522f4dbdd 26,29,32,316,319,322-323
+tests/Feature/CspNonceGuardTest.php
+  h_00672522f4dbdd 82-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e5e035fcf53040f8d20893006fc16c569150f19",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
