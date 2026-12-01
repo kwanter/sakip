@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Sakip;
 
+use App\Constants\CollectionMethod;
 use App\Models\Program;
 use App\Rules\TenantRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -63,14 +64,7 @@ class StorePerformanceIndicatorRequest extends FormRequest
             'data_source' => 'required|string|max:255',
             'collection_method' => [
                 'required',
-                Rule::in([
-                    'manual',
-                    'automated',
-                    'survey',
-                    'interview',
-                    'observation',
-                    'document_review',
-                ]),
+                Rule::in(CollectionMethod::all()),
             ],
             'calculation_formula' => 'nullable|string',
             'frequency' => [
@@ -108,7 +102,7 @@ class StorePerformanceIndicatorRequest extends FormRequest
             'measurement_unit.required' => 'The measurement unit is required.',
             'data_source.required' => 'The data source is required.',
             'collection_method.required' => 'The collection method is required.',
-            'collection_method.in' => 'The collection method must be one of: manual, automated, survey, interview, observation, document_review.',
+            'collection_method.in' => 'The collection method must be one of: '.implode(', ', CollectionMethod::all()).'.',
             'frequency.required' => 'The frequency is required.',
             'frequency.in' => 'The frequency must be one of: monthly, quarterly, semester, annual.',
             'category.required' => 'The category is required.',

@@ -913,10 +913,16 @@ class ReportController extends Controller
                 ->where('instansi_id', $report->instansi_id)
                 ->with([
                     'performanceData' => function ($q) use ($year) {
-                        $q->whereYear('period', $year)->where(
-                            'status',
-                            'approved',
-                        );
+                        // performance_data.status is an enum of
+                        // draft|submitted|validated|rejected; there is no
+                        // 'approved' value, so this filter matched nothing
+                        // and every report was generated from an empty
+                        // indicator set. The period is a varchar holding
+                        // either YYYY-MM or Y-m-d, so it is matched by
+                        // prefix rather than by whereYear(), which resolves
+                        // to strftime() and yields NULL for the short form.
+                        $q->where('period', 'like', $year.'-%')
+                            ->where('status', 'validated');
                     },
                     'targets' => function ($q) use ($year) {
                         $q->where('year', $year);

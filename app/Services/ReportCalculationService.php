@@ -128,17 +128,19 @@ class ReportCalculationService
         // Get monthly trends for the year
         for ($month = 1; $month <= 12; $month++) {
             $monthlyData = PerformanceData::whereIn(
-                'indicator_id',
+                'performance_indicator_id',
                 $report->indicators->pluck('id')
             )
-                ->whereYear('period', $year)
-                ->whereMonth('period', $month)
+                ->where(function ($q) use ($year, $month) {
+                    $q->where('period', sprintf('%04d-%02d', $year, $month))
+                        ->orWhere('period', 'like', sprintf('%04d-%02d-%%', $year, $month));
+                })
                 ->get();
 
             $trends[] = [
                 'month' => Carbon::create($year, $month, 1)->format('M'),
                 'average_performance' => $monthlyData->isNotEmpty()
-                    ? round($monthlyData->avg('performance_percentage'), 2)
+                    ? $this->achievementAverage($monthlyData)
                     : 0,
                 'data_points' => $monthlyData->count(),
             ];
@@ -187,12 +189,13 @@ class ReportCalculationService
      * Calculate regional average performance.
      *
      * instansis has no region_id column, so no regional dimension exists in
-     * the schema; return 0.0 instead of querying a non-existent column
-     * (which threw "Unknown column" on MySQL).
+     * the schema; return null instead of querying a non-existent column
+     * (which threw "Unknown column" on MySQL). Null means "not available",
+     * which is honest on screen; 0.0 would read as a measured zero.
      */
-    public function calculateRegionalPerformance(string $instansiId, int $year): float
+    public function calculateRegionalPerformance(string $instansiId, int $year): ?float
     {
-        return 0.0;
+        return null;
     }
 
     /**

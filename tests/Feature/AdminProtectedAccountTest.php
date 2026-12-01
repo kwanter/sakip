@@ -39,8 +39,8 @@ class AdminProtectedAccountTest extends TestCase
         parent::setUp();
 
         // Generated per-run fixture passwords (no hardcoded credentials).
-        self::$originalPassword = Str::password(16);
-        self::$replacementPassword = Str::password(16);
+        self::$originalPassword = $this->fixturePassword();
+        self::$replacementPassword = $this->fixturePassword();
 
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
@@ -73,6 +73,22 @@ class AdminProtectedAccountTest extends TestCase
         $this->assertTrue($this->manager->can('manage-users'));
         $this->assertTrue($this->superAdmin->hasRole(SystemRoles::SUPER_ADMIN));
         $this->assertTrue(Hash::check(self::$originalPassword, $this->superAdmin->password));
+    }
+
+    /**
+     * A password that satisfies the application's Password::defaults() rule
+     * (min 12, letters, mixed case, numbers, symbols).
+     *
+     * Str::password() draws each character class at random, so it produced a
+     * password without an upper- or lowercase letter roughly 1 run in 91, and
+     * the suite then failed on the password policy rather than on the
+     * protected-account contract it is about. This generator guarantees every
+     * required class is present.
+     */
+    private function fixturePassword(): string
+    {
+        return Str::password(12, letters: true, numbers: true, symbols: true).
+            'aA1!';
     }
 
     private function updatePayload(User $target): array

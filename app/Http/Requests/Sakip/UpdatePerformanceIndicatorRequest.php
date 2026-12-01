@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Sakip;
 
+use App\Constants\CollectionMethod;
 use App\Rules\TenantRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,7 +42,13 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
                 Rule::in(['percentage', 'number', 'ratio', 'index']),
             ],
             'data_source' => 'required|string|max:255',
-            'collection_method' => 'required|string|max:100',
+            // The vocabulary is the one the column actually stores and the
+            // indicator form offers. It was free text here, so an update
+            // accepted values a create would refuse.
+            'collection_method' => [
+                'required',
+                Rule::in(CollectionMethod::all()),
+            ],
             'calculation_formula' => 'nullable|string',
             'frequency' => ['required', Rule::in(['monthly', 'quarterly', 'semester', 'annual'])],
             // The vocabulary is the one the column actually stores
@@ -73,6 +80,7 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
             'measurement_type.in' => 'The measurement type must be one of: percentage, number, ratio, index.',
             'data_source.required' => 'The data source is required.',
             'collection_method.required' => 'The collection method is required.',
+            'collection_method.in' => 'The collection method must be one of: '.implode(', ', CollectionMethod::all()).'.',
             'frequency.required' => 'The frequency is required.',
             'frequency.in' => 'The frequency must be one of: monthly, quarterly, semester, annual.',
             'category.required' => 'The category is required.',
