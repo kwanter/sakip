@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Instansi;
+use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Report;
+use App\Models\Target;
 use App\Models\User;
+use App\Services\ReportCalculationService;
 use App\Services\ReportGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -99,13 +102,13 @@ class ReportGenerationServicePeriodTest extends TestCase
         $indicator = $instansi->performanceIndicators()->first()
             ?? PerformanceIndicator::factory()->create(['instansi_id' => $instansi->id]);
 
-        \App\Models\Target::factory()->create([
+        Target::factory()->create([
             'performance_indicator_id' => $indicator->id,
             'year' => 2026,
             'target_value' => 100,
         ]);
 
-        \App\Models\PerformanceData::factory()->create([
+        PerformanceData::factory()->create([
             'performance_indicator_id' => $indicator->id,
             'instansi_id' => $instansi->id,
             'period' => '2026-01',
@@ -125,7 +128,7 @@ class ReportGenerationServicePeriodTest extends TestCase
         ]);
         $report->indicators()->attach($indicator->id);
 
-        $data = app(\App\Services\ReportCalculationService::class)->getReportData($report);
+        $data = app(ReportCalculationService::class)->getReportData($report);
 
         $this->assertSame(80.0, (float) $data['summary']['average_performance']);
     }
@@ -152,7 +155,7 @@ class ReportGenerationServicePeriodTest extends TestCase
             'status' => 'draft',
         ]);
 
-        $data = app(\App\Services\ReportCalculationService::class)->getReportData($report);
+        $data = app(ReportCalculationService::class)->getReportData($report);
 
         $this->assertArrayHasKey('summary', $data);
         $this->assertArrayHasKey('trends', $data);

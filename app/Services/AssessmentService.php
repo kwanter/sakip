@@ -6,6 +6,8 @@ use App\Models\Assessment;
 use App\Models\AssessmentCriterion;
 use App\Models\AuditLog;
 use App\Models\PerformanceIndicator;
+use App\Traits\ClearsCacheByKey;
+use App\Traits\SortsSafely;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Cache;
@@ -14,8 +16,8 @@ use Illuminate\Support\Facades\Validator;
 
 class AssessmentService
 {
-    use \App\Traits\ClearsCacheByKey;
-    use \App\Traits\SortsSafely;
+    use ClearsCacheByKey;
+    use SortsSafely;
 
     protected $cacheTimeout = 3600; // 1 hour
 

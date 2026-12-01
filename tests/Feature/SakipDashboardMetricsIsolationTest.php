@@ -7,6 +7,7 @@ use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Permission;
+use App\Models\Report;
 use App\Models\Role;
 use App\Models\Target;
 use App\Models\User;
@@ -97,7 +98,7 @@ class SakipDashboardMetricsIsolationTest extends TestCase
 
     private function makeReport(Instansi $instansi, string $marker, string $status = 'completed'): void
     {
-        \App\Models\Report::create([
+        Report::create([
             'instansi_id' => $instansi->id,
             'generated_by' => $this->collectorA->id,
             'report_type' => 'annual',

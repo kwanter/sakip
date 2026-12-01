@@ -11,6 +11,7 @@ use App\Http\Controllers\Sakip\ReportController;
 use App\Http\Controllers\Sakip\SakipAuditController;
 use App\Http\Controllers\Sakip\SakipDashboardController;
 use App\Http\Controllers\Sakip\SasaranStrategisController;
+use App\Http\Controllers\Sakip\TargetController;
 use Illuminate\Support\Facades\Route;
 
 // SAKIP Routes
@@ -87,41 +88,41 @@ Route::prefix('sakip')
             ->scopeBindings()
             ->group(function () {
                 Route::get('/', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'index',
                 ])->name('sakip.targets.index');
                 Route::get('/create', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'create',
                 ])->name('sakip.targets.create');
                 Route::post('/', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'store',
                 ])->name('sakip.targets.store');
                 Route::get('/{target}/edit', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'edit',
                 ])->name('sakip.targets.edit');
                 Route::put('/{target}', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'update',
                 ])->name('sakip.targets.update');
                 Route::delete('/{target}', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'destroy',
                 ])->name('sakip.targets.destroy');
 
                 // Approval workflow
                 Route::post('/{target}/approve', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'approve',
                 ])->name('sakip.targets.approve');
                 Route::post('/{target}/reject', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'reject',
                 ])->name('sakip.targets.reject');
                 Route::post('/{target}/revise', [
-                    \App\Http\Controllers\Sakip\TargetController::class,
+                    TargetController::class,
                     'revise',
                 ])->name('sakip.targets.revise');
             });

@@ -4,8 +4,10 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class SecureFileUploadMiddleware
 {
@@ -109,7 +111,7 @@ class SecureFileUploadMiddleware
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -131,9 +133,9 @@ class SecureFileUploadMiddleware
     /**
      * Validate a single uploaded file.
      *
-     * @param  \Illuminate\Http\UploadedFile  $file
+     * @param  UploadedFile  $file
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     protected function validateSingleFile($file, string $fieldName): void
     {
@@ -328,7 +330,7 @@ class SecureFileUploadMiddleware
      * signature straddling a window boundary is still found. The size cap in
      * validateSingleFile() bounds the work.
      *
-     * @param  \Illuminate\Http\UploadedFile  $file
+     * @param  UploadedFile  $file
      */
     protected function containsExecutableContent($file): bool
     {

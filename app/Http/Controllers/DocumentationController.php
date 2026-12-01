@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\View\View;
+
 class DocumentationController extends Controller
 {
     /**
      * Display the documentation page.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function index()
     {

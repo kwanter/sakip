@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Base Controller
@@ -23,7 +26,7 @@ abstract class Controller extends BaseController
      * @param  \Exception  $e  The exception to handle
      * @param  bool  $redirectBack  Whether to redirect back or return JSON
      * @param  string  $customMessage  Custom error message (optional)
-     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
+     * @return RedirectResponse|JsonResponse
      */
     protected function handleError(
         \Exception $e,
@@ -61,10 +64,10 @@ abstract class Controller extends BaseController
      * Handle validation errors
      *
      * @param  bool  $redirectBack  Whether to redirect back or return JSON
-     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
+     * @return RedirectResponse|JsonResponse
      */
     protected function handleValidationError(
-        \Illuminate\Validation\ValidationException $e,
+        ValidationException $e,
         bool $redirectBack = true,
     ) {
         Log::warning('Validation failed', [
@@ -91,7 +94,7 @@ abstract class Controller extends BaseController
      *
      * @param  string  $message  Custom error message
      * @param  bool  $redirectBack  Whether to redirect back or return JSON
-     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
+     * @return RedirectResponse|JsonResponse
      */
     protected function handleNotFound(
         string $message = 'Data tidak ditemukan.',
@@ -117,7 +120,7 @@ abstract class Controller extends BaseController
      *
      * @param  string  $message  Custom error message
      * @param  bool  $redirectBack  Whether to redirect back or return JSON
-     * @return \Illuminate\Http\RedirectResponse|\Illuminate\Http\JsonResponse
+     * @return RedirectResponse|JsonResponse
      */
     protected function handleUnauthorized(
         string $message = 'Anda tidak memiliki akses untuk melakukan aksi ini.',
@@ -146,7 +149,7 @@ abstract class Controller extends BaseController
      *
      * @param  string  $message  Success message
      * @param  mixed  $data  Additional data to return
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     protected function successResponse(
         string $message = 'Operasi berhasil.',
@@ -164,7 +167,7 @@ abstract class Controller extends BaseController
      *
      * @param  string  $message  Error message
      * @param  int  $code  HTTP status code
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     protected function errorResponse(
         string $message = 'Operasi gagal.',

@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Constants\SystemRoles;
 use App\Models\Assessment;
 use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
 use App\Models\PerformanceData;
+use App\Traits\SortsSafely;
 use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Validator;
 
 class EvidenceDocumentService
 {
-    use \App\Traits\SortsSafely;
+    use SortsSafely;
 
     protected $cacheTimeout = 3600; // 1 hour
 
@@ -287,7 +289,7 @@ class EvidenceDocumentService
     {
         $user = auth()->user();
         if ($user && $user->instansi_id !== null && $user->instansi_id !== $evidence->instansi_id
-            && ! $user->hasRole(\App\Constants\SystemRoles::SUPER_ADMIN)) {
+            && ! $user->hasRole(SystemRoles::SUPER_ADMIN)) {
             abort(403, 'Cannot delete evidence from another institution.');
         }
 

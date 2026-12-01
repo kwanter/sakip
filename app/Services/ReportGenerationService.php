@@ -10,6 +10,7 @@ use App\Models\Report;
 use App\Services\Export\CellSanitizer;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
@@ -145,8 +146,8 @@ class ReportGenerationService
      * The controller has always called this method on store(); it did not
      * exist, so creating a report from the form died with a 500.
      *
-     * @param  \Illuminate\Support\Collection  $indicators
-     * @param  \Illuminate\Support\Collection|null  $assessments
+     * @param  Collection  $indicators
+     * @param  Collection|null  $assessments
      * @return array Structured content snapshot
      */
     public function generateReportContent(

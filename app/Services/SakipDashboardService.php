@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Services\Sakip\SakipService;
 use App\Support\ReportingPeriod;
 use Carbon\Carbon;
@@ -355,7 +356,7 @@ class SakipDashboardService
                 return [];
             }
 
-            $user = \App\Models\User::find($userId);
+            $user = User::find($userId);
             if (! $user || ! method_exists($user, 'unreadNotifications')) {
                 return [];
             }

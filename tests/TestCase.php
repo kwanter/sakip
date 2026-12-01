@@ -2,8 +2,11 @@
 
 namespace Tests;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,7 +21,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         // Spatie caches permissions in memory; clear after RefreshDatabase reseeds
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 
     /**
@@ -26,12 +29,12 @@ abstract class TestCase extends BaseTestCase
      */
     protected function createUserWithRole(string $roleName)
     {
-        $role = \Spatie\Permission\Models\Role::firstOrCreate(
+        $role = Role::firstOrCreate(
             ['name' => $roleName],
             ['guard_name' => 'web']
         );
 
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $user->assignRole($role);
 
         return $user;

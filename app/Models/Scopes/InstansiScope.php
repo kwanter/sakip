@@ -2,6 +2,8 @@
 
 namespace App\Models\Scopes;
 
+use App\Constants\SystemRoles;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
@@ -27,8 +29,8 @@ class InstansiScope implements Scope
 
         $user = auth()->user();
 
-        /** @var \App\Models\User $user */
-        if ($user->hasRole(\App\Constants\SystemRoles::SUPER_ADMIN)) {
+        /** @var User $user */
+        if ($user->hasRole(SystemRoles::SUPER_ADMIN)) {
             return;
         }
 

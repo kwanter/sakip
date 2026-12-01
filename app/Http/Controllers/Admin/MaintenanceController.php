@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Services\BackupService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -124,7 +125,7 @@ class MaintenanceController extends Controller
             $result = $this->backupService->createBackup();
 
             // Log the backup action for audit trail
-            \App\Models\AuditLog::create([
+            AuditLog::create([
                 'user_id' => auth()->id(),
                 'action' => 'database.backup.created',
                 'model_type' => 'Database',
@@ -208,7 +209,7 @@ class MaintenanceController extends Controller
         }
 
         if (unlink($filePath)) {
-            \App\Models\AuditLog::create([
+            AuditLog::create([
                 'user_id' => auth()->id(),
                 'action' => 'database.backup.deleted',
                 'model_type' => 'Database',

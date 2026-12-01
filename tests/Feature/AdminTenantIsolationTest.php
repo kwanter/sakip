@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Instansi;
 use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
@@ -59,9 +61,9 @@ class AdminTenantIsolationTest extends TestCase
         ]);
         // App\Models\Role (not Spatie's): the local model adds HasUuids, and
         // the pivot columns are uuid-typed.
-        $superAdminRole = \App\Models\Role::findOrCreate('Super Admin', 'web');
+        $superAdminRole = Role::findOrCreate('Super Admin', 'web');
         $this->superAdmin->assignRole($superAdminRole);
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     #[Test]

@@ -6,6 +6,7 @@ use App\Models\Instansi;
 use App\Models\Kegiatan;
 use App\Models\Program;
 use App\Models\SasaranStrategis;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -25,7 +26,7 @@ class DropdownCacheService
      * Get all active institutions for dropdown
      *
      * @param  bool  $refresh  Force cache refresh
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getActiveInstansi(bool $refresh = false)
     {
@@ -37,7 +38,7 @@ class DropdownCacheService
     /**
      * Get institutions by status
      *
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getInstansiByStatus(string $status = 'aktif')
     {
@@ -51,7 +52,7 @@ class DropdownCacheService
     /**
      * Get all sasaran strategis for dropdown
      *
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getSasaranStrategis()
     {
@@ -63,7 +64,7 @@ class DropdownCacheService
     /**
      * Get programs for dropdown by institution
      *
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getProgramsByInstansi(?string $instansiId = null)
     {
@@ -86,7 +87,7 @@ class DropdownCacheService
     /**
      * Get active programs for dropdown
      *
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getActivePrograms()
     {
@@ -101,7 +102,7 @@ class DropdownCacheService
     /**
      * Get kegiatan by program for dropdown
      *
-     * @return \Illuminate\Database\Eloquent\Collection
+     * @return Collection
      */
     public function getKegiatanByProgram(?string $programId = null)
     {

@@ -1,8 +1,15 @@
 <?php
 
+use App\Http\Middleware\SecureFileUploadMiddleware;
+use App\Http\Middleware\SecurityHeadersMiddleware;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,40 +20,40 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         // Redirect authenticated users away from guest pages to SAKIP dashboard
-        \Illuminate\Auth\Middleware\RedirectIfAuthenticated::redirectUsing(
+        RedirectIfAuthenticated::redirectUsing(
             fn () => route('sakip.dashboard'),
         );
 
         // Security Headers Middleware (applied globally)
         $middleware->append(
-            \App\Http\Middleware\SecurityHeadersMiddleware::class,
+            SecurityHeadersMiddleware::class,
         );
 
         $middleware->alias([
-            'role' => Spatie\Permission\Middleware\RoleMiddleware::class,
-            'permission' => Spatie\Permission\Middleware\PermissionMiddleware::class,
-            'role_or_permission' => Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
-            'secure.file.upload' => \App\Http\Middleware\SecureFileUploadMiddleware::class,
-            'throttle.login' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'role' => RoleMiddleware::class,
+            'permission' => PermissionMiddleware::class,
+            'role_or_permission' => RoleOrPermissionMiddleware::class,
+            'secure.file.upload' => SecureFileUploadMiddleware::class,
+            'throttle.login' => ThrottleRequests::class.
                 ':login',
-            'throttle.api.strict' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'throttle.api.strict' => ThrottleRequests::class.
                 ':api_strict',
             // SECURITY: the limiters below were defined but never bound, so
             // the heavy routes they describe ran unmetered (audit run-3).
-            'throttle.upload' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'throttle.upload' => ThrottleRequests::class.
                 ':upload',
-            'throttle.report_generation' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'throttle.report_generation' => ThrottleRequests::class.
                 ':report_generation',
-            'throttle.export' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'throttle.export' => ThrottleRequests::class.
                 ':export',
-            'throttle.bulk_operations' => \Illuminate\Routing\Middleware\ThrottleRequests::class.
+            'throttle.bulk_operations' => ThrottleRequests::class.
                 ':bulk_operations',
         ]);
 
         // API Rate Limiting
         $middleware->api(
             prepend: [
-                \Illuminate\Routing\Middleware\ThrottleRequests::class.':api',
+                ThrottleRequests::class.':api',
             ],
         );
     })

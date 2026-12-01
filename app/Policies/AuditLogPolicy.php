@@ -6,6 +6,7 @@ use App\Constants\SystemRoles;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Auth\Access\Response;
 
 /**
  * AuditLogPolicy
@@ -27,7 +28,7 @@ class AuditLogPolicy
     /**
      * Determine whether the user can view any models.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewAny(User $user)
     {
@@ -42,7 +43,7 @@ class AuditLogPolicy
     /**
      * Determine whether the user can view the model.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function view(User $user, AuditLog $auditLog)
     {
@@ -66,7 +67,7 @@ class AuditLogPolicy
     /**
      * Determine whether the user can export audit logs.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function export(User $user)
     {
@@ -76,7 +77,7 @@ class AuditLogPolicy
     /**
      * Determine whether the user can view audit statistics.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewStatistics(User $user)
     {
@@ -86,7 +87,7 @@ class AuditLogPolicy
     /**
      * Determine whether the user can view compliance information.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewCompliance(User $user)
     {

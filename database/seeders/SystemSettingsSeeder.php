@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\SystemSetting;
 use App\Services\SystemSettingsService;
 use Illuminate\Database\Seeder;
 
@@ -15,13 +16,13 @@ class SystemSettingsSeeder extends Seeder
         $service = app(SystemSettingsService::class);
 
         // Seed default application name
-        $existingName = \App\Models\SystemSetting::where('key', 'app.name')->first();
+        $existingName = SystemSetting::where('key', 'app.name')->first();
         if (! $existingName) {
             $service->set('app.name', 'SAKIP System', 'string', 'Application name');
         }
 
         // Seed default application description
-        $existingDesc = \App\Models\SystemSetting::where('key', 'app.description')->first();
+        $existingDesc = SystemSetting::where('key', 'app.description')->first();
         if (! $existingDesc) {
             $service->set('app.description', 'Sistem Akuntabilitas Kinerja Instansi Pemerintah', 'string', 'Application description');
         }

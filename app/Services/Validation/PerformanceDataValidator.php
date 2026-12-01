@@ -3,6 +3,7 @@
 namespace App\Services\Validation;
 
 use App\Models\PerformanceData;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -239,8 +240,8 @@ class PerformanceDataValidator
         $validatedAt = $performanceData->validated_at;
 
         if ($collectedAt) {
-            $periodDate = \Carbon\Carbon::parse($period);
-            $collectionDate = \Carbon\Carbon::parse($collectedAt);
+            $periodDate = Carbon::parse($period);
+            $collectionDate = Carbon::parse($collectedAt);
 
             // Collection date too far from period
             if ($collectionDate->diffInMonths($periodDate) > 6) {
@@ -255,9 +256,9 @@ class PerformanceDataValidator
         }
 
         if ($validatedAt && $collectedAt) {
-            $validationDate = \Carbon\Carbon::parse($validatedAt);
+            $validationDate = Carbon::parse($validatedAt);
 
-            if ($validationDate->lt(\Carbon\Carbon::parse($collectedAt))) {
+            if ($validationDate->lt(Carbon::parse($collectedAt))) {
                 $result['errors'][] = 'Validation date cannot be before collection date';
             }
 

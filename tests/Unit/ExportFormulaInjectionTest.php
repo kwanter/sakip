@@ -2,8 +2,10 @@
 
 namespace Tests\Unit;
 
+use App\Models\Instansi;
 use App\Models\PerformanceIndicator;
 use App\Models\Report;
+use App\Models\User;
 use App\Services\Export\ExcelExportService;
 use App\Services\ReportGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,8 +82,8 @@ class ExportFormulaInjectionTest extends TestCase
         // Minimal manual rows: ReportFactory/PerformanceIndicatorFactory carry
         // drifted columns absent from the current schema.
         $report = Report::create([
-            'instansi_id' => \App\Models\Instansi::factory()->create()->id,
-            'generated_by' => \App\Models\User::factory()->create()->id,
+            'instansi_id' => Instansi::factory()->create()->id,
+            'generated_by' => User::factory()->create()->id,
             'report_type' => 'annual',
             'period' => '2026',
             'status' => 'completed',

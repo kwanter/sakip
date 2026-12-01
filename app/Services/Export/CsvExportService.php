@@ -73,7 +73,7 @@ class CsvExportService
     /**
      * Save the spreadsheet to a CSV file.
      *
-     * @param  \PhpOffice\PhpSpreadsheet\Spreadsheet  $spreadsheet  The spreadsheet to save
+     * @param  Spreadsheet  $spreadsheet  The spreadsheet to save
      * @param  string  $filename  The output filename
      * @param  array  $options  Additional options for CSV formatting
      */

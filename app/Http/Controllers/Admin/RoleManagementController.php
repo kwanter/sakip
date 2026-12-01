@@ -138,7 +138,7 @@ class RoleManagementController extends Controller
      */
     public function destroy(Role $role)
     {
-        if ($role->name === \App\Constants\SystemRoles::SUPER_ADMIN) {
+        if ($role->name === SystemRoles::SUPER_ADMIN) {
             return back()->with('error', 'Cannot delete Super Admin role.');
         }
 

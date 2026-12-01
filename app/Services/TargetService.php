@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\PerformanceIndicator;
 use App\Models\Target;
+use App\Traits\ClearsCacheByKey;
+use App\Traits\SortsSafely;
 use Exception;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -12,8 +14,8 @@ use Illuminate\Support\Facades\Validator;
 
 class TargetService
 {
-    use \App\Traits\ClearsCacheByKey;
-    use \App\Traits\SortsSafely;
+    use ClearsCacheByKey;
+    use SortsSafely;
 
     protected $cacheTimeout = 3600; // 1 hour
 

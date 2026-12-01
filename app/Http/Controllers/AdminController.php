@@ -9,10 +9,12 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\AuditLog;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AdminService;
 use App\Services\DropdownCacheService;
 use App\Services\SystemSettingsService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -185,7 +187,7 @@ class AdminController extends Controller
 
         if ($request->has('date_from')) {
             try {
-                $dateFrom = \Carbon\Carbon::parse($request->get('date_from'))->startOfDay();
+                $dateFrom = Carbon::parse($request->get('date_from'))->startOfDay();
                 $query->where('created_at', '>=', $dateFrom);
             } catch (\Exception $e) {
                 // Invalid date format, skip this filter
@@ -194,7 +196,7 @@ class AdminController extends Controller
 
         if ($request->has('date_to')) {
             try {
-                $dateTo = \Carbon\Carbon::parse($request->get('date_to'))->endOfDay();
+                $dateTo = Carbon::parse($request->get('date_to'))->endOfDay();
                 $query->where('created_at', '<=', $dateTo);
             } catch (\Exception $e) {
                 // Invalid date format, skip this filter
@@ -214,7 +216,7 @@ class AdminController extends Controller
     {
         $this->authorize('manage-high-level-settings');
 
-        $settings = \App\Models\SystemSetting::all();
+        $settings = SystemSetting::all();
 
         return view('admin.settings.index', compact('settings'));
     }

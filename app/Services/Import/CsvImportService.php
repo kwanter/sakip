@@ -7,6 +7,7 @@ use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Target;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +21,7 @@ class CsvImportService
     /**
      * Import performance data from CSV file
      *
-     * @param  \Illuminate\Http\UploadedFile  $file  The uploaded CSV file
+     * @param  UploadedFile  $file  The uploaded CSV file
      * @param  int  $year  The target year for import
      * @param  string  $instansiId  The institution ID
      * @param  string  $userId  The user ID performing the import

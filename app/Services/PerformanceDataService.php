@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
+use App\Traits\ClearsCacheByKey;
+use App\Traits\SortsSafely;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Cache;
@@ -13,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 class PerformanceDataService
 {
-    use \App\Traits\ClearsCacheByKey;
-    use \App\Traits\SortsSafely;
+    use ClearsCacheByKey;
+    use SortsSafely;
 
     protected $cacheTimeout = 3600; // 1 hour
 

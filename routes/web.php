@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MaintenanceController;
@@ -7,6 +8,16 @@ use App\Http\Controllers\Admin\PermissionManagementController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\Admin\SystemSettingsController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\DocumentationController;
+use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\HelpController;
+use App\Http\Controllers\LegalController;
+use App\Http\Controllers\ProfileController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // Dashboard Route with auth/verification-aware redirect
@@ -50,38 +61,38 @@ Route::get('/dashboard', function () {
 
 // Auth routes
 Route::get('/login', [
-    \App\Http\Controllers\Auth\LoginController::class,
+    LoginController::class,
     'show',
 ])
     ->middleware(['guest', 'throttle:guest'])
     ->name('login');
 Route::post('/login', [
-    \App\Http\Controllers\Auth\LoginController::class,
+    LoginController::class,
     'login',
 ])
     ->middleware(['throttle:login', 'throttle:guest'])
     ->name('auth.login');
 Route::post('/logout', [
-    \App\Http\Controllers\Auth\LogoutController::class,
+    LogoutController::class,
     'logout',
 ])->middleware('throttle:guest')->name('logout');
 
 // Email verification routes
 Route::middleware('auth')->group(function () {
     Route::get('/email/verify', [
-        \App\Http\Controllers\Auth\EmailVerificationController::class,
+        EmailVerificationController::class,
         'notice',
     ])->name('verification.notice');
 
     Route::get('/email/verify/{id}/{hash}', [
-        \App\Http\Controllers\Auth\EmailVerificationController::class,
+        EmailVerificationController::class,
         'verify',
     ])
         ->middleware('signed')
         ->name('verification.verify');
 
     Route::post('/email/resend', [
-        \App\Http\Controllers\Auth\EmailVerificationController::class,
+        EmailVerificationController::class,
         'resend',
     ])
         ->middleware('throttle:email_verification')
@@ -116,59 +127,59 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Profile page
     Route::get('/profile', [
-        \App\Http\Controllers\ProfileController::class,
+        ProfileController::class,
         'show',
     ])->name('profile.show');
 
     // Account Settings page (user-level settings)
     Route::get('/settings/account', [
-        \App\Http\Controllers\AccountSettingsController::class,
+        AccountSettingsController::class,
         'show',
     ])->name('settings.account');
 
     // Update Password
     Route::put('/settings/password', [
-        \App\Http\Controllers\AccountSettingsController::class,
+        AccountSettingsController::class,
         'updatePassword',
     ])->name('settings.password.update');
 
     // Help page
     Route::get('/help', [
-        \App\Http\Controllers\HelpController::class,
+        HelpController::class,
         'index',
     ])->name('help');
 
     // Feedback page
     Route::get('/feedback', [
-        \App\Http\Controllers\FeedbackController::class,
+        FeedbackController::class,
         'index',
     ])->name('feedback');
     Route::post('/feedback', [
-        \App\Http\Controllers\FeedbackController::class,
+        FeedbackController::class,
         'store',
     ])->name('feedback.store');
 
     // Documentation page
     Route::get('/documentation', [
-        \App\Http\Controllers\DocumentationController::class,
+        DocumentationController::class,
         'index',
     ])->name('documentation');
 
     // Legal pages
     Route::get('/privacy-policy', [
-        \App\Http\Controllers\LegalController::class,
+        LegalController::class,
         'privacyPolicy',
     ])->name('privacy-policy');
     Route::get('/terms-of-service', [
-        \App\Http\Controllers\LegalController::class,
+        LegalController::class,
         'termsOfService',
     ])->name('terms-of-service');
     Route::get('/disclaimer', [
-        \App\Http\Controllers\LegalController::class,
+        LegalController::class,
         'disclaimer',
     ])->name('disclaimer');
     Route::get('/accessibility', [
-        \App\Http\Controllers\LegalController::class,
+        LegalController::class,
         'accessibility',
     ])->name('accessibility');
 
@@ -179,7 +190,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return redirect()->route('admin.settings.index');
             })->name('pengaturan.index');
             Route::put('pengaturan', function (
-                \Illuminate\Http\Request $request,
+                Request $request,
             ) {
                 return redirect()->route('admin.settings.update');
             })->name('pengaturan.update');
@@ -405,14 +416,14 @@ Route::get('/healthz', function () {
  * minimal, non-sensitive runtime state for the current request.
  * SECURED: Requires authentication and debug permission
  */
-Route::get('/debug/session', function (\Illuminate\Http\Request $request) {
-    $user = \Illuminate\Support\Facades\Auth::user();
+Route::get('/debug/session', function (Request $request) {
+    $user = Auth::user();
 
     return response()->json([
         'host' => $request->getHost(),
         'url' => url()->current(),
         'app_url' => config('app.url'),
-        'authenticated' => \Illuminate\Support\Facades\Auth::check(),
+        'authenticated' => Auth::check(),
         'user_id' => $user?->id,
         'verified' => $user?->hasVerifiedEmail(),
         'session_id' => $request->session()->getId(),

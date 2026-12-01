@@ -8,6 +8,7 @@ use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Report;
+use App\Traits\ClearsCacheByKey;
 use Barryvdh\Snappy\Facades\SnappyPdf;
 use Exception;
 use Illuminate\Support\Facades\Cache;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Validator;
 
 class ReportService
 {
-    use \App\Traits\ClearsCacheByKey;
+    use ClearsCacheByKey;
 
     protected $cacheTimeout = 3600; // 1 hour
 

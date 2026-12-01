@@ -3,10 +3,12 @@
 namespace App\Services\Export;
 
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
@@ -127,7 +129,7 @@ class ExcelExportService
     /**
      * Apply styling to the Excel sheet.
      *
-     * @param  \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet  $sheet  The worksheet
+     * @param  Worksheet  $sheet  The worksheet
      * @param  int  $columnCount  Number of columns
      * @param  int  $rowCount  Number of data rows
      * @param  array  $options  Additional styling options
@@ -164,7 +166,7 @@ class ExcelExportService
         array $options = [],
         int $startRow = 1
     ): void {
-        $headerColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnCount);
+        $headerColumn = Coordinate::stringFromColumnIndex($columnCount);
         $headerRange = "A{$startRow}:{$headerColumn}{$startRow}";
         $dataRange = 'A'.($startRow + 1).":{$headerColumn}".($startRow + $rowCount);
 
@@ -208,7 +210,7 @@ class ExcelExportService
     /**
      * Save the spreadsheet to a file.
      *
-     * @param  \PhpOffice\PhpSpreadsheet\Spreadsheet  $spreadsheet  The spreadsheet to save
+     * @param  Spreadsheet  $spreadsheet  The spreadsheet to save
      * @param  string  $filename  The output filename
      */
     protected function saveFile(Spreadsheet $spreadsheet, string $filename): void

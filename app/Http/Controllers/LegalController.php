@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\View\View;
+
 class LegalController extends Controller
 {
     /**
      * Display the privacy policy page.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function privacyPolicy()
     {
@@ -17,7 +19,7 @@ class LegalController extends Controller
     /**
      * Display the terms of service page.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function termsOfService()
     {
@@ -27,7 +29,7 @@ class LegalController extends Controller
     /**
      * Display the disclaimer page.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function disclaimer()
     {
@@ -37,7 +39,7 @@ class LegalController extends Controller
     /**
      * Display the accessibility page.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function accessibility()
     {

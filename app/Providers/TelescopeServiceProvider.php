@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Telescope\IncomingEntry;
+use Laravel\Telescope\Telescope;
+use Laravel\Telescope\TelescopeApplicationServiceProvider;
 
 class TelescopeServiceProvider extends ServiceProvider
 {
@@ -12,13 +15,13 @@ class TelescopeServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        if (! class_exists(\Laravel\Telescope\Telescope::class)) {
+        if (! class_exists(Telescope::class)) {
             return;
         }
 
         // Completely disable Telescope in production
         if ($this->app->environment('production')) {
-            \Laravel\Telescope\Telescope::stopRecording();
+            Telescope::stopRecording();
 
             return;
         }
@@ -29,7 +32,7 @@ class TelescopeServiceProvider extends ServiceProvider
 
         $isLocal = $this->app->environment('local');
 
-        \Laravel\Telescope\Telescope::filter(function (\Laravel\Telescope\IncomingEntry $entry) use ($isLocal) {
+        Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
             return $isLocal ||
                 $entry->isReportableException() ||
                 $entry->isFailedRequest() ||
@@ -44,7 +47,7 @@ class TelescopeServiceProvider extends ServiceProvider
      */
     protected function hideSensitiveRequestDetails(): void
     {
-        if (! class_exists(\Laravel\Telescope\Telescope::class)) {
+        if (! class_exists(Telescope::class)) {
             return;
         }
 
@@ -53,7 +56,7 @@ class TelescopeServiceProvider extends ServiceProvider
         }
 
         // Hide sensitive request parameters
-        \Laravel\Telescope\Telescope::hideRequestParameters([
+        Telescope::hideRequestParameters([
             '_token',
             'password',
             'password_confirmation',
@@ -63,7 +66,7 @@ class TelescopeServiceProvider extends ServiceProvider
         ]);
 
         // Hide sensitive headers
-        \Laravel\Telescope\Telescope::hideRequestHeaders([
+        Telescope::hideRequestHeaders([
             'cookie',
             'x-csrf-token',
             'x-xsrf-token',
@@ -95,7 +98,7 @@ class TelescopeServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (class_exists(\Laravel\Telescope\TelescopeApplicationServiceProvider::class)) {
+        if (class_exists(TelescopeApplicationServiceProvider::class)) {
             $this->gate();
         }
     }

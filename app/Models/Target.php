@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Policies\TargetPolicy;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -211,6 +212,6 @@ class Target extends Model
      */
     public function resolvePolicy()
     {
-        return \App\Policies\TargetPolicy::class;
+        return TargetPolicy::class;
     }
 }

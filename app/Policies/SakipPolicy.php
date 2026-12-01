@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Auth\Access\Response;
 
 class SakipPolicy
 {
@@ -12,7 +13,7 @@ class SakipPolicy
     /**
      * Determine whether the user can view the SAKIP dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewDashboard(User $user)
     {
@@ -22,7 +23,7 @@ class SakipPolicy
     /**
      * Determine whether the user can view performance indicators.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewPerformanceIndicators(User $user)
     {
@@ -32,7 +33,7 @@ class SakipPolicy
     /**
      * Determine whether the user can view performance data.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewPerformanceData(User $user)
     {
@@ -42,7 +43,7 @@ class SakipPolicy
     /**
      * Determine whether the user can view assessments.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewAssessments(User $user)
     {
@@ -52,7 +53,7 @@ class SakipPolicy
     /**
      * Determine whether the user can view reports.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewReports(User $user)
     {
@@ -62,7 +63,7 @@ class SakipPolicy
     /**
      * Determine whether the user can export SAKIP data.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function exportData(User $user)
     {

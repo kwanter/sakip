@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Sakip;
 
+use App\Models\Program;
 use App\Rules\TenantRule;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +21,7 @@ class StorePerformanceIndicatorRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -45,7 +47,7 @@ class StorePerformanceIndicatorRequest extends FormRequest
                 // owning program, so the parent is matched through it.
                 Rule::exists('kegiatans', 'id')->whereIn(
                     'program_id',
-                    \App\Models\Program::query()
+                    Program::query()
                         ->where('instansi_id', $instansiId)
                         ->select('id'),
                 ),

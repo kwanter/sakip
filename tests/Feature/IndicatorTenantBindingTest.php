@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Instansi;
 use App\Models\Kegiatan;
+use App\Models\PerformanceIndicator;
 use App\Models\Permission;
 use App\Models\Program;
 use App\Models\SasaranStrategis;
@@ -110,7 +111,7 @@ class IndicatorTenantBindingTest extends TestCase
     #[Test]
     public function the_stored_category_vocabulary_is_accepted_on_update(): void
     {
-        $indicator = \App\Models\PerformanceIndicator::factory()->create([
+        $indicator = PerformanceIndicator::factory()->create([
             'instansi_id' => $this->own->id,
             'category' => 'outcome',
         ]);

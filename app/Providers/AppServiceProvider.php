@@ -2,30 +2,39 @@
 
 namespace App\Providers;
 
+use App\Models\AssessmentCriterion;
 use App\Models\AuditLog;
 use App\Models\Instansi;
 use App\Models\Kegiatan;
+use App\Models\PerformanceIndicator;
 use App\Models\Program;
+use App\Models\SasaranStrategis;
 use App\Models\Target;
+use App\Models\User;
+use App\Policies\AssessmentCriterionPolicy;
+// SAKIP Models
 use App\Policies\AssessmentPolicy;
 use App\Policies\AuditLogPolicy;
+// SAKIP Policies
 use App\Policies\EvidenceDocumentPolicy;
 use App\Policies\InstansiPolicy;
 use App\Policies\KegiatanPolicy;
-// SAKIP Models
 use App\Policies\PerformanceDataPolicy;
+use App\Policies\PerformanceIndicatorPolicy;
 use App\Policies\ProgramPolicy;
-// SAKIP Policies
 use App\Policies\ReportPolicy;
 use App\Policies\SakipDashboardPolicy;
+use App\Policies\SakipPolicy;
+use App\Policies\SasaranStrategisPolicy;
+use App\Policies\TargetPolicy;
 use App\View\Composers\SidebarQueueBadgeComposer;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -72,13 +81,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Kegiatan::class, KegiatanPolicy::class);
         Gate::policy(Instansi::class, InstansiPolicy::class);
         Gate::policy(
-            \App\Models\SasaranStrategis::class,
-            \App\Policies\SasaranStrategisPolicy::class,
+            SasaranStrategis::class,
+            SasaranStrategisPolicy::class,
         );
 
         Gate::policy(
-            \App\Models\PerformanceIndicator::class,
-            \App\Policies\PerformanceIndicatorPolicy::class,
+            PerformanceIndicator::class,
+            PerformanceIndicatorPolicy::class,
         );
 
         // Register SAKIP policies (flat models; auto-discovery covers the rest)
@@ -88,14 +97,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(EvidenceDocument::class, EvidenceDocumentPolicy::class);
         Gate::policy(AuditLog::class, AuditLogPolicy::class);
         Gate::policy(
-            \App\Models\AssessmentCriterion::class,
-            \App\Policies\AssessmentCriterionPolicy::class,
+            AssessmentCriterion::class,
+            AssessmentCriterionPolicy::class,
         );
 
         // Explicitly register Target policy to override auto-discovery
         Gate::policy(
-            \App\Models\Target::class,
-            \App\Policies\TargetPolicy::class,
+            Target::class,
+            TargetPolicy::class,
         );
 
         // Super Admin bypass: Allow Super Admin to bypass all authorization checks
@@ -104,10 +113,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Gate abilities for admin middleware
-        Gate::define('admin.dashboard', function (\App\Models\User $user) {
+        Gate::define('admin.dashboard', function (User $user) {
             return $user->isAdmin() || $user->hasPermission('admin.dashboard');
         });
-        Gate::define('admin.settings', function (\App\Models\User $user) {
+        Gate::define('admin.settings', function (User $user) {
             return $user->isAdmin() || $user->hasPermission('admin.settings');
         });
 
@@ -135,27 +144,27 @@ class AppServiceProvider extends ServiceProvider
 
         // SAKIP Main Gates
         Gate::define('sakip.view.dashboard', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'viewDashboard',
         ]);
         Gate::define('sakip.view.performance-indicators', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'viewPerformanceIndicators',
         ]);
         Gate::define('sakip.view.performance-data', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'viewPerformanceData',
         ]);
         Gate::define('sakip.view.assessments', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'viewAssessments',
         ]);
         Gate::define('sakip.view.reports', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'viewReports',
         ]);
         Gate::define('sakip.export.data', [
-            \App\Policies\SakipPolicy::class,
+            SakipPolicy::class,
             'exportData',
         ]);
 

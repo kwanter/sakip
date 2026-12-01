@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class FeedbackController extends Controller
 {
     /**
      * Display the feedback form.
      *
-     * @return \Illuminate\View\View
+     * @return View
      */
     public function index()
     {
@@ -19,7 +21,7 @@ class FeedbackController extends Controller
     /**
      * Store a new feedback submission.
      *
-     * @return \Illuminate\Http\RedirectResponse
+     * @return RedirectResponse
      */
     public function store(Request $request)
     {

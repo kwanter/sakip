@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -16,7 +17,7 @@ class UpdatePermissionsRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->can('assignPermissions', \App\Models\User::class)
+        return $this->user()->can('assignPermissions', User::class)
             && $this->user()->can('manageProtectedAccount', $this->route('user'));
     }
 

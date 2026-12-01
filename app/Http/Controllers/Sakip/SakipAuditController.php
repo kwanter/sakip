@@ -116,7 +116,7 @@ class SakipAuditController extends Controller
             $compliance = [
                 'overall_score' => $complianceResult['overall_score'] ?? 0,
                 'violations_count' => $complianceResult['total_violations'] ?? 0,
-                'last_check' => \Carbon\Carbon::now(),
+                'last_check' => Carbon::now(),
                 'checks' => $this->formatComplianceChecks($complianceResult),
                 'violations' => $complianceResult['violations'] ?? [],
                 'recommendations' => $complianceResult['recommendations'] ?? [],

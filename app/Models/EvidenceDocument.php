@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * EvidenceDocument Model
@@ -220,8 +221,8 @@ class EvidenceDocument extends Model
         }
 
         foreach (['local', 'public'] as $disk) {
-            if (\Illuminate\Support\Facades\Storage::disk($disk)->exists($this->file_path)) {
-                \Illuminate\Support\Facades\Storage::disk($disk)->delete($this->file_path);
+            if (Storage::disk($disk)->exists($this->file_path)) {
+                Storage::disk($disk)->delete($this->file_path);
 
                 return;
             }

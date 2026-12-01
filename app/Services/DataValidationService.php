@@ -16,11 +16,11 @@ use Illuminate\Support\Facades\Log;
  * Facade service for data validation operations.
  * Delegates to specialized validators for focused validation.
  *
- * @see \App\Services\Validation\PerformanceDataValidator
- * @see \App\Services\Validation\TargetValidator
- * @see \App\Services\Validation\EvidenceValidator
- * @see \App\Services\Validation\AssessmentValidator
- * @see \App\Services\Validation\DataIntegrityChecker
+ * @see PerformanceDataValidator
+ * @see TargetValidator
+ * @see EvidenceValidator
+ * @see AssessmentValidator
+ * @see DataIntegrityChecker
  */
 class DataValidationService
 {

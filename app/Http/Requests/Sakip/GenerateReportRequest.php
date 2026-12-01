@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Sakip;
 
+use App\Models\Report;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -16,7 +17,7 @@ class GenerateReportRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->can('create', \App\Models\Report::class);
+        return $this->user()->can('create', Report::class);
     }
 
     /**

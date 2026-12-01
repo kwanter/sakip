@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Auth\Access\Response;
 
 class SakipDashboardPolicy
 {
@@ -12,7 +13,7 @@ class SakipDashboardPolicy
     /**
      * Determine whether the user can view the SAKIP dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewDashboard(User $user)
     {
@@ -27,7 +28,7 @@ class SakipDashboardPolicy
     /**
      * Determine whether the user can view the executive dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewExecutiveDashboard(User $user)
     {
@@ -39,7 +40,7 @@ class SakipDashboardPolicy
     /**
      * Determine whether the user can view the data collector dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewDataCollectorDashboard(User $user)
     {
@@ -49,7 +50,7 @@ class SakipDashboardPolicy
     /**
      * Determine whether the user can view the assessor dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewAssessorDashboard(User $user)
     {
@@ -59,7 +60,7 @@ class SakipDashboardPolicy
     /**
      * Determine whether the user can view the audit dashboard.
      *
-     * @return \Illuminate\Auth\Access\Response|bool
+     * @return Response|bool
      */
     public function viewAuditDashboard(User $user)
     {
