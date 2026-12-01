@@ -1,0 +1,20 @@
+Dockerfile
+  h_00672522f4dbdd 64-67,71-75,125-126,130,136-141
+docker-compose.yml
+  h_00672522f4dbdd 58
+docker/apache/sakip.conf
+  h_00672522f4dbdd 1
+docker/docker-entrypoint.sh
+  h_00672522f4dbdd 109-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c15b88e5e789e37fd8ae679f36d6583f6d2953bb",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
