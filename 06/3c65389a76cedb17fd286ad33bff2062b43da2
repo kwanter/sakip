@@ -1,0 +1,34 @@
+app/Constants/CollectionMethod.php
+  h_00672522f4dbdd 1-51
+app/Http/Controllers/Sakip/ReportController.php
+  h_00672522f4dbdd 916-925
+app/Http/Requests/Sakip/StorePerformanceIndicatorRequest.php
+  h_00672522f4dbdd 5,67,105
+app/Http/Requests/Sakip/UpdatePerformanceIndicatorRequest.php
+  h_00672522f4dbdd 5,45-51,83
+app/Services/ReportCalculationService.php
+  h_00672522f4dbdd 131,134-137,143,192-194,196,198
+plan/plan-resolve-residual-sakip-issues-v1.0.md
+  h_00672522f4dbdd 1-206
+resources/views/sakip/reports/show.blade.php
+  h_00672522f4dbdd 1-260
+tests/Feature/AdminProtectedAccountTest.php
+  h_00672522f4dbdd 42-43,78-93
+tests/Feature/IndicatorCollectionMethodTest.php
+  h_00672522f4dbdd 1-155
+tests/Feature/ReportCalculationQueryTest.php
+  h_00672522f4dbdd 1-182
+tests/Feature/ReportShowViewTest.php
+  h_00672522f4dbdd 1-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "063c65389a76cedb17fd286ad33bff2062b43da2",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
