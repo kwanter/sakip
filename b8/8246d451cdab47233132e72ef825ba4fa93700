@@ -1,0 +1,18 @@
+tests/Feature/ReportPeriodDisplayTest.php
+  h_00672522f4dbdd 1-50,70-76
+  h_00672522f4dbdd 51-69
+app/Models/Report.php
+  h_00672522f4dbdd 245-255,257,261
+  h_00672522f4dbdd 256,258,260,262-268,271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b88246d451cdab47233132e72ef825ba4fa93700",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
