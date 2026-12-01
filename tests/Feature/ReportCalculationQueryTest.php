@@ -150,6 +150,51 @@ class ReportCalculationQueryTest extends TestCase
     }
 
     #[Test]
+    public function the_institution_benchmark_counts_rows_with_a_short_period()
+    {
+        $indicator = $this->makeIndicator();
+        $report = $this->makeReport($indicator);
+
+        Target::factory()->create([
+            'performance_indicator_id' => $indicator->id,
+            'year' => 2026,
+            'target_value' => 100,
+            'status' => 'approved',
+        ]);
+
+        PerformanceData::factory()->create([
+            'performance_indicator_id' => $indicator->id,
+            'instansi_id' => $this->instansi->id,
+            'submitted_by' => $this->user->id,
+            // The short form the factory and legacy paths write. whereYear()
+            // yields NULL for it, so the benchmark used to read 0.0.
+            'period' => '2026-05',
+            'actual_value' => 90,
+            'status' => 'validated',
+        ]);
+
+        $this->actingAs($this->user);
+
+        $benchmarks = app(ReportCalculationService::class)->getReportBenchmarks($report);
+
+        $this->assertSame(90.0, $benchmarks['institution']);
+        $this->assertSame(90.0, $benchmarks['national']);
+    }
+
+    #[Test]
+    public function the_regional_benchmark_is_unavailable_rather_than_zero()
+    {
+        $indicator = $this->makeIndicator();
+        $report = $this->makeReport($indicator);
+
+        $benchmarks = app(ReportCalculationService::class)->getReportBenchmarks($report);
+
+        // instansis has no region_id, so there is no regional figure to
+        // report. Null says "unavailable"; 0.0 would read as a measured zero.
+        $this->assertNull($benchmarks['regional']);
+    }
+
+    #[Test]
     public function the_summary_counts_the_indicators_that_carry_data()
     {
         $indicator = $this->makeIndicator();

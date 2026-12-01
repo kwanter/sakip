@@ -179,7 +179,11 @@ class ReportCalculationService
         $rows = PerformanceData::whereHas('indicator', function ($q) use ($instansiId) {
             $q->where('instansi_id', $instansiId);
         })
-            ->whereYear('period', $year)
+            // period is a varchar holding either YYYY-MM or Y-m-d, so it is
+            // matched by prefix; whereYear() resolves to year('period') on
+            // MySQL and strftime() on SQLite, both of which yield NULL for
+            // the short form and silently drop every such row.
+            ->where('period', 'like', $year.'-%')
             ->get();
 
         return $this->achievementAverage($rows);
@@ -206,7 +210,7 @@ class ReportCalculationService
      */
     public function calculateNationalPerformance(int $year): float
     {
-        $rows = PerformanceData::whereYear('period', $year)->get();
+        $rows = PerformanceData::where('period', 'like', $year.'-%')->get();
 
         return $this->achievementAverage($rows);
     }
