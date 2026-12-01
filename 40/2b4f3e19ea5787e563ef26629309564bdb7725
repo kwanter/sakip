@@ -1,0 +1,42 @@
+app/Http/Controllers/Sakip/PerformanceIndicatorController.php
+  h_00672522f4dbdd 10,12-13,19,21,99,135-152,161-163,167,241-243,259,284,292,345,393,423,453,510,558,601,701,774
+app/Http/Controllers/Sakip/ReportController.php
+  h_00672522f4dbdd 11,17-19,26,68,184,197-205,207,240,245-251,265-275,284,291-293,297-305,316,347,358-371,376-403,405-406,911
+app/Http/Requests/Sakip/ProgramFormRequest.php
+  h_00672522f4dbdd 8,32,74-82,84,90,96-106,145-149,153,158-161,183,186-187,202-208
+app/Http/Requests/Sakip/UpdatePerformanceIndicatorRequest.php
+  h_00672522f4dbdd 6,23,27,39-42,73
+app/Traits/WithDatabaseTransactions.php
+  h_00672522f4dbdd 5-6,63,81,128,131
+database/migrations/2026_12_01_000001_add_measurement_type_to_performance_indicators_table.php
+  h_00672522f4dbdd 1-37
+plan/plan-bugfix-sakip-ui-forms-v1.0.md
+  h_00672522f4dbdd 1-101
+resources/views/sakip/indicators/create.blade.php
+  h_00672522f4dbdd 290-292,305,317,339,373-375,393-395,413-415,490-500
+resources/views/sakip/program/create.blade.php
+  h_00672522f4dbdd 73-77,223-226,229,258-262,270-273,276-280
+resources/views/sakip/reports/create.blade.php
+  h_00672522f4dbdd 41,52-56,68-71,84,128,132-134,158,166,172,178,187-189,210
+tests/Feature/IndicatorWebFormFlowTest.php
+  h_00672522f4dbdd 1-243
+tests/Feature/LayoutSingleAlertBannerTest.php
+  h_00672522f4dbdd 1-96
+tests/Feature/ProgramWebFormFlowTest.php
+  h_00672522f4dbdd 1-185
+tests/Feature/ReportWebFormFlowTest.php
+  h_00672522f4dbdd 1-208
+tests/Support/ParsesRenderedForms.php
+  h_00672522f4dbdd 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "402b4f3e19ea5787e563ef26629309564bdb7725",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
