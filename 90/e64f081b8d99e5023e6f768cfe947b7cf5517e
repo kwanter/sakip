@@ -1,0 +1,32 @@
+app/Http/Controllers/Sakip/DataCollectionController.php
+  h_00672522f4dbdd 15-16,19,326,355-356,366-371,373-374,377,381,412-416,418,445-450,576,599-601,606,636,638,811,826-827,829-830,835,884-1108,1209
+app/Models/PerformanceData.php
+  h_00672522f4dbdd 53-59,327-349
+app/Policies/PerformanceDataPolicy.php
+  h_00672522f4dbdd 55-82
+app/Policies/PerformanceIndicatorPolicy.php
+  h_00672522f4dbdd 73-87
+bootstrap/app.php
+  h_00672522f4dbdd 34-43
+database/factories/PerformanceDataFactory.php
+  h_00672522f4dbdd 44-49,51-52
+routes/web_sakip.php
+  h_00672522f4dbdd 147,151-179,191,230,232-234,236-237,261,284,287,291-292,307,311,319,323,327
+tests/Feature/DanglingRouteWiringTest.php
+  h_00672522f4dbdd 1-160
+tests/Feature/HeavyRouteGuardTest.php
+  h_00672522f4dbdd 1-129
+tests/Feature/PerformanceDataWritePathTest.php
+  h_00672522f4dbdd 1-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90e64f081b8d99e5023e6f768cfe947b7cf5517e",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
