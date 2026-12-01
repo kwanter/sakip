@@ -1,0 +1,17 @@
+database/migrations/2026_01_23_add_targets_indexes.php
+  h_00672522f4dbdd 10-45,53-54,56-58,60-63,67-73,77-78,82-83
+  h_00672522f4dbdd 9
+database/migrations/2026_01_23_add_assessments_indexes.php
+  h_00672522f4dbdd 10,12,14,16-24,26-43,45-46,48-56,58-60,62-65,69-75,79-80,84-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "442074bc029dae61657d4cbfff22c56313e5951f",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
