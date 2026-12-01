@@ -22,18 +22,6 @@
         </div>
     </div>
 
-    @if ($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <h6 class="alert-heading"><i class="fas fa-exclamation-circle"></i> Validasi Gagal!</h6>
-            <ul class="mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    @endif
-
     <div class="row">
         <div class="col-lg-8">
             <form action="{{ route('sakip.indicators.store') }}" method="POST" enctype="multipart/form-data" id="indicatorForm">
@@ -299,6 +287,9 @@
                                                 <select class="form-select @error('targets.0.year') is-invalid @enderror"
                                                         name="targets[0][year]" required>
                                                     <option value="">-- Pilih Tahun --</option>
+                                                    @if (old('targets.0.year'))
+                                                        <option value="{{ old('targets.0.year') }}" selected>{{ old('targets.0.year') }}</option>
+                                                    @endif
                                                 </select>
                                                 @error('targets.0.year')
                                                     <div class="form-error">{{ $message }}</div>
@@ -311,7 +302,7 @@
                                                 </label>
                                                 <input type="number" class="form-control @error('targets.0.target_value') is-invalid @enderror"
                                                        name="targets[0][target_value]" step="0.01" min="0" required
-                                                       placeholder="0.00">
+                                                       value="{{ old('targets.0.target_value') }}" placeholder="0.00">
                                                 @error('targets.0.target_value')
                                                     <div class="form-error">{{ $message }}</div>
                                                 @enderror
@@ -323,7 +314,7 @@
                                                 </label>
                                                 <input type="number" class="form-control @error('targets.0.minimum_value') is-invalid @enderror"
                                                        name="targets[0][minimum_value]" step="0.01" min="0"
-                                                       placeholder="0.00 (opsional)">
+                                                       value="{{ old('targets.0.minimum_value') }}" placeholder="0.00 (opsional)">
                                                 @error('targets.0.minimum_value')
                                                     <div class="form-error">{{ $message }}</div>
                                                 @enderror
@@ -345,7 +336,7 @@
                                             <textarea class="form-control @error('targets.0.justification') is-invalid @enderror"
                                                       name="targets[0][justification]" rows="2"
                                                       placeholder="Jelaskan dasar pertimbangan penetapan target ini (opsional)"
-                                                      maxlength="500"></textarea>
+                                                      maxlength="500">{{ old('targets.0.justification') }}</textarea>
                                             @error('targets.0.justification')
                                                 <div class="form-error">{{ $message }}</div>
                                             @enderror
@@ -379,6 +370,9 @@
                                     <select class="form-select @error('sasaran_strategis_id') is-invalid @enderror"
                                             id="sasaran_strategis_id" name="sasaran_strategis_id" data-onchange="loadProgram">
                                         <option value="">-- Pilih Sasaran Strategis --</option>
+                                        @foreach ($sasaranStrategis ?? [] as $item)
+                                            <option value="{{ $item->id }}" {{ old('sasaran_strategis_id') == $item->id ? 'selected' : '' }}>{{ $item->nama_strategis }}</option>
+                                        @endforeach
                                     </select>
                                     @error('sasaran_strategis_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -396,6 +390,9 @@
                                     <select class="form-select @error('program_id') is-invalid @enderror"
                                             id="program_id" name="program_id" data-onchange="loadKegiatan">
                                         <option value="">-- Pilih Program --</option>
+                                        @foreach ($programs ?? [] as $item)
+                                            <option value="{{ $item->id }}" {{ old('program_id') == $item->id ? 'selected' : '' }}>{{ $item->nama_program }}</option>
+                                        @endforeach
                                     </select>
                                     @error('program_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -413,6 +410,9 @@
                                     <select class="form-select @error('kegiatan_id') is-invalid @enderror"
                                             id="kegiatan_id" name="kegiatan_id">
                                         <option value="">-- Pilih Kegiatan --</option>
+                                        @foreach ($kegiatans ?? [] as $item)
+                                            <option value="{{ $item->id }}" {{ old('kegiatan_id') == $item->id ? 'selected' : '' }}>{{ $item->nama_kegiatan }}</option>
+                                        @endforeach
                                     </select>
                                     @error('kegiatan_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -487,6 +487,17 @@
 // Initialize year dropdowns on page load
 document.addEventListener('DOMContentLoaded', function() {
     populateYearOptions();
+
+    // Rows beyond the first are client-generated, so re-create them from the
+    // flashed input after a validation redirect.
+    @json(array_slice((array) old('targets', []), 1)).forEach(function (target) {
+        addTargetRow();
+        const row = document.querySelector('#targetsContainer .target-row:last-child');
+        row.querySelector('select[name*="[year]"]').value = target.year ?? '';
+        row.querySelector('input[name*="[target_value]"]').value = target.target_value ?? '';
+        row.querySelector('input[name*="[minimum_value]"]').value = target.minimum_value ?? '';
+        row.querySelector('textarea[name*="[justification]"]').value = target.justification ?? '';
+    });
 });
 
 // Populate year dropdown options

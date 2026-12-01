@@ -7,13 +7,18 @@ use App\Http\Requests\Sakip\StorePerformanceIndicatorRequest;
 use App\Http\Requests\Sakip\UpdatePerformanceIndicatorRequest;
 use App\Models\AuditLog;
 use App\Models\Instansi;
+use App\Models\Kegiatan;
 use App\Models\PerformanceIndicator;
+use App\Models\Program;
+use App\Models\SasaranStrategis;
 use App\Models\Target;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * Performance Indicator Controller
@@ -91,7 +96,7 @@ class PerformanceIndicatorController extends Controller
                 compact('indicators', 'statistics'),
             );
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Performance indicators index error: '.$e->getMessage(),
             );
 
@@ -127,6 +132,24 @@ class PerformanceIndicatorController extends Controller
             $frequencies = $this->getFrequencies();
             $collectionMethods = $this->getCollectionMethods();
 
+            // Cascade options for the restored (old input) selections, so a
+            // validation redirect does not blank the dependent dropdowns.
+            // whereIn with an empty list matches nothing, whereas where(col, null)
+            // compiles to whereNull and would list every orphan row.
+            $sasaranStrategis = SasaranStrategis::whereIn('instansi_id', array_filter([old('instansi_id')]))
+                ->where('status', 'aktif')
+                ->orderBy('nama_strategis')
+                ->get();
+            $programs = Program::whereIn('sasaran_strategis_id', array_filter([old('sasaran_strategis_id')]))
+                ->where('status', 'aktif')
+                ->orderBy('nama_program')
+                ->get();
+            // Kegiatan carries no instansi of its own; the tenant is its program
+            // (whereHas applies Program's InstansiScope for non-admins).
+            $kegiatans = Kegiatan::whereHas('program', fn ($q) => $q->whereKey(old('program_id')))
+                ->orderBy('nama_kegiatan')
+                ->get();
+
             return view(
                 'sakip.indicators.create',
                 compact(
@@ -135,10 +158,13 @@ class PerformanceIndicatorController extends Controller
                     'categories',
                     'frequencies',
                     'collectionMethods',
+                    'sasaranStrategis',
+                    'programs',
+                    'kegiatans',
                 ),
             );
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Performance indicator create form error: '.$e->getMessage(),
             );
 
@@ -212,6 +238,9 @@ class PerformanceIndicatorController extends Controller
                     }
 
                     $targetsData[] = [
+                        // targets.id is a primary uuid with no DB default, so the
+                        // query-builder insert must supply one (HasUuids only fires on Eloquent saves).
+                        'id' => (string) Str::uuid(),
                         'performance_indicator_id' => $indicator->id,
                         'year' => $targetData['year'],
                         'target_value' => $targetData['target_value'],
@@ -227,7 +256,7 @@ class PerformanceIndicatorController extends Controller
 
                 // Bulk insert in single query
                 if (! empty($targetsData)) {
-                    \DB::table('targets')->insert($targetsData);
+                    DB::table('targets')->insert($targetsData);
                 }
             }
 
@@ -252,7 +281,7 @@ class PerformanceIndicatorController extends Controller
                 );
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error(
+            Log::error(
                 'Store performance indicator error: '.$e->getMessage(),
             );
 
@@ -260,8 +289,7 @@ class PerformanceIndicatorController extends Controller
                 ->withInput()
                 ->with(
                     'error',
-                    'Terjadi kesalahan saat menyimpan indikator kinerja: '.
-                        $e->getMessage(),
+                    'Terjadi kesalahan saat menyimpan indikator kinerja.',
                 );
         }
     }
@@ -314,7 +342,7 @@ class PerformanceIndicatorController extends Controller
                 ),
             );
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Show performance indicator error: '.$e->getMessage(),
             );
 
@@ -362,7 +390,7 @@ class PerformanceIndicatorController extends Controller
                 ),
             );
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Edit performance indicator form error: '.$e->getMessage(),
             );
 
@@ -392,6 +420,7 @@ class PerformanceIndicatorController extends Controller
                 'name' => $request->get('name'),
                 'description' => $request->get('description'),
                 'measurement_unit' => $request->get('measurement_unit'),
+                'measurement_type' => $request->get('measurement_type'),
                 'data_source' => $request->get('data_source'),
                 'collection_method' => $request->get('collection_method'),
                 'calculation_formula' => $request->get('calculation_formula'),
@@ -421,7 +450,7 @@ class PerformanceIndicatorController extends Controller
                 ->with('success', 'Indikator kinerja berhasil diperbarui.');
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error(
+            Log::error(
                 'Update performance indicator error: '.$e->getMessage(),
             );
 
@@ -478,7 +507,7 @@ class PerformanceIndicatorController extends Controller
                 ->with('success', 'Indikator kinerja berhasil dihapus.');
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error(
+            Log::error(
                 'Delete performance indicator error: '.$e->getMessage(),
             );
 
@@ -526,7 +555,7 @@ class PerformanceIndicatorController extends Controller
                 }),
             ]);
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Get indicators by institution error: '.$e->getMessage(),
             );
 
@@ -569,7 +598,7 @@ class PerformanceIndicatorController extends Controller
                 ],
             ]);
         } catch (\Exception $e) {
-            \Log::error('Get performance data error: '.$e->getMessage());
+            Log::error('Get performance data error: '.$e->getMessage());
 
             return response()->json(
                 [
@@ -669,7 +698,7 @@ class PerformanceIndicatorController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error(
+            Log::error(
                 'Import performance indicators error: '.$e->getMessage(),
             );
 
@@ -742,7 +771,7 @@ class PerformanceIndicatorController extends Controller
                 'Content-Disposition' => "attachment; filename=\"{$filename}\"",
             ]);
         } catch (\Exception $e) {
-            \Log::error(
+            Log::error(
                 'Export performance indicators error: '.$e->getMessage(),
             );
 

@@ -31,21 +31,6 @@
     </div>
 
     <!-- Alert Notifications -->
-    @if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="fas fa-check-circle alert-icon"></i>
-        <span>{{ session('success') }}</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
-
-    @if(session('error'))
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fas fa-exclamation-circle alert-icon"></i>
-        <span>{{ session('error') }}</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
 
     <!-- Compliance Overview Stats -->
     <div class="row mb-4">

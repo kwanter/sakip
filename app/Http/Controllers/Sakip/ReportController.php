@@ -8,17 +8,22 @@ use App\Models\AuditLog;
 use App\Models\PerformanceIndicator;
 use App\Models\Report;
 use App\Models\ReportTemplate;
+use App\Models\User;
 use App\Services\DropdownCacheService;
 use App\Services\ReportCalculationService;
 use App\Services\ReportGenerationService;
 use App\Services\TemplateService;
 use Carbon\Carbon;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\MessageBag;
 use Illuminate\Validation\Rule;
 
 /**
@@ -60,6 +65,7 @@ class ReportController extends Controller
         $this->authorize('viewAny', Report::class);
 
         try {
+            /** @var User $user */
             $user = Auth::user();
             $instansiId = $user->instansi_id;
             $currentYear = Carbon::now()->year;
@@ -175,6 +181,7 @@ class ReportController extends Controller
         $this->authorize('create', Report::class);
 
         try {
+            /** @var User $user */
             $user = Auth::user();
             $currentYear = Carbon::now()->year;
 
@@ -187,29 +194,17 @@ class ReportController extends Controller
             // Get all institutions for dropdown (cached)
             $instansis = $this->dropdownCache->getActiveInstansi();
 
-            // Get performance data for report generation
-            $indicators = PerformanceIndicator::where(
-                'instansi_id',
-                $user->instansi_id,
+            // Get performance data for report generation. Super Admin has no
+            // instansi, so every indicator is listed for selection. Only the
+            // instansi relation is loaded: the form reads nothing else, and
+            // the old eager loads named a non-existent `assessments` relation
+            // that threw as soon as the list was non-empty.
+            // shortcut: unbounded list for Super Admin, add an instansi filter or search when it outgrows one page.
+            $indicators = PerformanceIndicator::when(
+                ! $user->isAdmin(),
+                fn ($query) => $query->where('instansi_id', $user->instansi_id),
             )
-                ->with([
-                    'performanceData' => function ($q) use ($currentYear) {
-                        $q->whereYear('period', $currentYear)->where(
-                            'status',
-                            'approved',
-                        );
-                    },
-                    'assessments' => function ($q) use ($currentYear) {
-                        $q->whereYear('created_at', $currentYear)->where(
-                            'status',
-                            'approved',
-                        );
-                    },
-                    'instansi',
-                    'targets' => function ($q) use ($currentYear) {
-                        $q->where('year', $currentYear);
-                    },
-                ])
+                ->with('instansi')
                 ->orderBy('name')
                 ->get();
 
@@ -242,14 +237,18 @@ class ReportController extends Controller
     /**
      * Store report
      */
-    public function store(Request $request): \Illuminate\Http\JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         $this->authorize('create', Report::class);
 
         // Tenant binding: ordinary actors may only reference their own
-        // instansi's indicators; Super Admin keeps cross-instansi authority.
-        $currentUser = auth()->user();
-        $indicatorRule = $currentUser !== null && $currentUser->isAdmin()
+        // instansi's indicators; Super Admin keeps cross-instansi authority
+        // but has no instansi, so the report's tenant is derived from the
+        // selection and every indicator must belong to the same one.
+        /** @var User $currentUser */
+        $currentUser = Auth::user();
+        $isAdmin = $currentUser !== null && $currentUser->isAdmin();
+        $indicatorRule = $isAdmin
             ? 'exists:performance_indicators,id'
             : Rule::exists('performance_indicators', 'id')->where(
                 'instansi_id',
@@ -263,7 +262,17 @@ class ReportController extends Controller
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
             'template_id' => 'nullable|exists:report_templates,id',
-            'indicators' => 'required|array|min:1',
+            'indicators' => [
+                'required',
+                'array',
+                'min:1',
+                function (string $attribute, mixed $value, Closure $fail) use ($isAdmin) {
+                    if ($isAdmin
+                        && PerformanceIndicator::whereIn('id', $value)->distinct()->count('instansi_id') > 1) {
+                        $fail('Pilih indikator dari satu instansi yang sama.');
+                    }
+                },
+            ],
             'indicators.*' => [$indicatorRule],
             'include_assessments' => 'nullable|boolean',
             'include_benchmarks' => 'nullable|boolean',
@@ -272,35 +281,30 @@ class ReportController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
+            return $this->storeErrorResponse($validator->errors());
         }
 
         // Template availability: global or own-instansi, active templates only.
         if ($request->filled('template_id')) {
             $template = ReportTemplate::find($request->get('template_id'));
             if ($template === null || ! $template->isAvailableFor(Auth::user()?->instansi_id)) {
-                return response()->json(
-                    [
-                        'success' => false,
-                        'message' => 'Validasi gagal.',
-                        'errors' => ['template_id' => ['Template tidak tersedia untuk instansi Anda.']],
-                    ],
-                    422,
-                );
+                $validator->errors()->add('template_id', 'Template tidak tersedia untuk instansi Anda.');
+
+                return $this->storeErrorResponse($validator->errors());
             }
         }
 
+        // Ordinary actors are pinned to their own instansi; Super Admin's
+        // tenant is the (single) instansi of the selected indicators. Keyed off
+        // the role, not instansi_id nullness: a Super Admin may carry an
+        // instansi while selecting another instansi's indicators.
+        $user = Auth::user();
+        $instansiId = $isAdmin
+            ? PerformanceIndicator::whereIn('id', $request->get('indicators'))->value('instansi_id')
+            : $user->instansi_id;
+
         DB::beginTransaction();
         try {
-            $user = Auth::user();
-
             // Create report record
             $report = new Report([
                 'report_type' => $request->get('report_type'),
@@ -309,7 +313,7 @@ class ReportController extends Controller
                 'title' => $request->get('title'),
                 'description' => $request->get('description'),
                 'template_id' => $request->get('template_id'),
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $instansiId,
                 'generated_by' => $user->id,
                 'status' => 'draft',
                 'created_by' => $user->id,
@@ -340,7 +344,7 @@ class ReportController extends Controller
             // Log the activity
             $auditLog = new AuditLog([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $instansiId,
                 'action' => 'CREATE',
                 'module' => 'SAKIP',
                 'description' => "Membuat laporan: {$report->title} (Periode: {$report->period})",
@@ -351,26 +355,57 @@ class ReportController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Laporan berhasil dibuat.',
-                'data' => [
-                    'id' => $report->id,
-                    'status' => $report->status,
-                ],
-            ]);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Laporan berhasil dibuat.',
+                    'data' => [
+                        'id' => $report->id,
+                        'status' => $report->status,
+                    ],
+                ]);
+            }
+
+            // The reports index lists the new report; there is no
+            // sakip.reports.show view in this repository to redirect to.
+            return redirect()
+                ->route('sakip.reports.index')
+                ->with('success', 'Laporan berhasil dibuat.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Store report error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat membuat laporan.',
-                ],
-                500,
-            );
+            if ($request->expectsJson()) {
+                return response()->json(
+                    [
+                        'success' => false,
+                        'message' => 'Terjadi kesalahan saat membuat laporan.',
+                    ],
+                    500,
+                );
+            }
+
+            return back()
+                ->withInput()
+                ->with('error', 'Terjadi kesalahan saat membuat laporan.');
         }
+    }
+
+    /**
+     * Validation failures answer in the caller's shape: 422 JSON for API
+     * clients, a redirect back with errors and old input for the Blade form.
+     */
+    private function storeErrorResponse(MessageBag $errors): JsonResponse|RedirectResponse
+    {
+        if (request()->expectsJson()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal.',
+                'errors' => $errors,
+            ], 422);
+        }
+
+        return back()->withInput()->withErrors($errors);
     }
 
     /**
@@ -871,12 +906,11 @@ class ReportController extends Controller
         array $options,
     ) {
         try {
-            $user = Auth::user();
             $year = Carbon::parse($report->period)->year;
 
             // Get performance data
             $indicators = PerformanceIndicator::whereIn('id', $indicatorIds)
-                ->where('instansi_id', $user->instansi_id)
+                ->where('instansi_id', $report->instansi_id)
                 ->with([
                     'performanceData' => function ($q) use ($year) {
                         $q->whereYear('period', $year)->where(

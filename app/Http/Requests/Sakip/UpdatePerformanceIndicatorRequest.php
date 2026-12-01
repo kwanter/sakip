@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Sakip;
 
 use App\Rules\TenantRule;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,11 +20,11 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        $indicatorId = $this->route('indicator');
+        $indicatorId = $this->route('indicator')?->id;
         $instansiId = $this->input('instansi_id');
 
         return [
@@ -35,6 +36,10 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'measurement_unit' => 'required|string|max:100',
+            'measurement_type' => [
+                'nullable',
+                Rule::in(['percentage', 'number', 'ratio', 'index']),
+            ],
             'data_source' => 'required|string|max:255',
             'collection_method' => 'required|string|max:100',
             'calculation_formula' => 'nullable|string',
@@ -65,6 +70,7 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
             'code.unique' => 'The indicator code has already been taken.',
             'name.required' => 'The indicator name is required.',
             'measurement_unit.required' => 'The measurement unit is required.',
+            'measurement_type.in' => 'The measurement type must be one of: percentage, number, ratio, index.',
             'data_source.required' => 'The data source is required.',
             'collection_method.required' => 'The collection method is required.',
             'frequency.required' => 'The frequency is required.',

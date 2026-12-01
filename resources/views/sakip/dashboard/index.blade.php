@@ -9,9 +9,6 @@
     <div class="row mb-4">
         <div class="col">
             <h1 class="h3">Dashboard SAKIP {{ $currentYear ?? '' }}</h1>
-            @if(session('error'))
-                <div class="alert alert-danger mt-2">{{ session('error') }}</div>
-            @endif
         </div>
     </div>
 

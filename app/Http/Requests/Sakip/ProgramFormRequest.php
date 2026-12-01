@@ -5,6 +5,7 @@ namespace App\Http\Requests\Sakip;
 use App\Constants\Status;
 use App\Constants\ValidationRules;
 use App\Rules\TenantRule;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,7 +29,7 @@ class ProgramFormRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * @return array<string, ValidationRule|array|string>
      */
     public function rules(): array
     {
@@ -70,18 +71,38 @@ class ProgramFormRequest extends FormRequest
                 'string',
                 'in:'.Status::DRAFT.','.Status::ACTIVE.','.Status::COMPLETED,
             ],
+            // The Blade forms post tahun/anggaran/penanggung_jawab (the columns
+            // programs actually has). tahun_mulai/tahun_selesai are accepted
+            // as a legacy pair for JSON callers that still send them.
+            'tahun' => [
+                'required_without:tahun_mulai',
+                'integer',
+                'min:'.ValidationRules::MIN_YEAR,
+                'max:'.ValidationRules::MAX_YEAR,
+            ],
             'tahun_mulai' => [
-                'required',
+                'required_without:tahun',
                 'integer',
                 'min:'.ValidationRules::MIN_YEAR,
                 'max:'.ValidationRules::MAX_YEAR,
             ],
             'tahun_selesai' => [
-                'required',
+                'required_without:tahun',
                 'integer',
                 'min:'.ValidationRules::MIN_YEAR,
                 'max:'.ValidationRules::MAX_YEAR,
                 'gte:tahun_mulai',
+            ],
+            'anggaran' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:9999999999999.99',
+            ],
+            'penanggung_jawab' => [
+                'nullable',
+                'string',
+                'max:'.ValidationRules::NAME_MAX_LENGTH,
             ],
             'pagu_anggaran' => [
                 'nullable',
@@ -121,15 +142,23 @@ class ProgramFormRequest extends FormRequest
             'deskripsi.max' => 'Deskripsi maksimal :max karakter.',
             'status.required' => 'Status wajib dipilih.',
             'status.in' => 'Status harus salah satu dari: draft, aktif, atau selesai.',
-            'tahun_mulai.required' => 'Tahun mulai wajib diisi.',
+            'tahun.required_without' => 'Tahun program wajib diisi.',
+            'tahun.integer' => 'Tahun program harus berupa angka.',
+            'tahun.min' => 'Tahun program minimal tahun :min.',
+            'tahun.max' => 'Tahun program maksimal tahun :max.',
+            'tahun_mulai.required_without' => 'Tahun mulai wajib diisi.',
             'tahun_mulai.integer' => 'Tahun mulai harus berupa angka.',
             'tahun_mulai.min' => 'Tahun mulai minimal tahun :min.',
             'tahun_mulai.max' => 'Tahun mulai maksimal tahun :max.',
-            'tahun_selesai.required' => 'Tahun selesai wajib diisi.',
+            'tahun_selesai.required_without' => 'Tahun selesai wajib diisi.',
             'tahun_selesai.integer' => 'Tahun selesai harus berupa angka.',
             'tahun_selesai.min' => 'Tahun selesai minimal tahun :min.',
             'tahun_selesai.max' => 'Tahun selesai maksimal tahun :max.',
             'tahun_selesai.gte' => 'Tahun selesai harus sama atau setelah tahun mulai.',
+            'anggaran.numeric' => 'Anggaran harus berupa angka.',
+            'anggaran.min' => 'Anggaran tidak boleh negatif.',
+            'anggaran.max' => 'Anggaran melebihi batas maksimal (:max).',
+            'penanggung_jawab.max' => 'Penanggung jawab maksimal :max karakter.',
             'pagu_anggaran.numeric' => 'Pagu anggaran harus berupa angka.',
             'pagu_anggaran.min' => 'Pagu anggaran tidak boleh negatif.',
             'output.max' => 'Output maksimal :max karakter.',
@@ -151,8 +180,11 @@ class ProgramFormRequest extends FormRequest
             'nama_program' => 'Nama Program',
             'deskripsi' => 'Deskripsi',
             'status' => 'Status',
+            'tahun' => 'Tahun Program',
             'tahun_mulai' => 'Tahun Mulai',
             'tahun_selesai' => 'Tahun Selesai',
+            'anggaran' => 'Anggaran',
+            'penanggung_jawab' => 'Penanggung Jawab',
             'pagu_anggaran' => 'Pagu Anggaran',
             'output' => 'Output',
             'sasaran' => 'Sasaran',
@@ -167,6 +199,13 @@ class ProgramFormRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        // Legacy JSON creates send only the year range while programs.tahun is
+        // NOT NULL, so derive it on store. Updates keep tahun untouched
+        // (pinned by MasterDataInstitutionIsolationTest).
+        if ($this->isMethod('POST') && ! $this->has('tahun') && $this->filled('tahun_mulai')) {
+            $this->merge(['tahun' => $this->input('tahun_mulai')]);
+        }
+
         // Trim string fields
         $this->merge([
             'kode_program' => $this->input('kode_program') ? trim($this->input('kode_program')) : null,

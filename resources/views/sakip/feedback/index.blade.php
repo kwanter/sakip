@@ -23,11 +23,6 @@
                     <h4>Kirim Masukan</h4>
                 </div>
                 <div class="card-body">
-                    @if(session('success'))
-                        <div class="alert alert-success">
-                            {{ session('success') }}
-                        </div>
-                    @endif
 
                     <form method="POST" action="{{ route('feedback.store') }}">
                         @csrf

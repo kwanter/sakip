@@ -21,20 +21,6 @@
     </div>
 
     <!-- Alert Section -->
-    @if($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fas fa-exclamation-circle alert-icon"></i>
-        <div>
-            <strong>Terjadi kesalahan</strong>
-            <ul class="mb-0 mt-2">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
 
     <!-- Report Form -->
     <div class="card">
@@ -52,7 +38,7 @@
                         <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="title" class="form-label">Judul Laporan <span class="text-danger">*</span></label>
-                                <input type="text" name="title" id="title" required class="form-control @error('title') is-invalid @enderror" placeholder="Masukkan judul laporan">
+                                <input type="text" name="title" id="title" required class="form-control @error('title') is-invalid @enderror" placeholder="Masukkan judul laporan" value="{{ old('title') }}">
                                 @error('title')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -63,11 +49,11 @@
                                 <label for="report_type" class="form-label">Jenis Laporan <span class="text-danger">*</span></label>
                                 <select name="report_type" id="report_type" required class="form-select @error('report_type') is-invalid @enderror">
                                     <option value="">Pilih Jenis Laporan</option>
-                                    <option value="monthly">Laporan Bulanan</option>
-                                    <option value="quarterly">Laporan Triwulan</option>
-                                    <option value="semester">Laporan Semester</option>
-                                    <option value="annual">Laporan Tahunan</option>
-                                    <option value="custom">Laporan Custom</option>
+                                    <option value="monthly" {{ old('report_type') == 'monthly' ? 'selected' : '' }}>Laporan Bulanan</option>
+                                    <option value="quarterly" {{ old('report_type') == 'quarterly' ? 'selected' : '' }}>Laporan Triwulan</option>
+                                    <option value="semester" {{ old('report_type') == 'semester' ? 'selected' : '' }}>Laporan Semester</option>
+                                    <option value="annual" {{ old('report_type') == 'annual' ? 'selected' : '' }}>Laporan Tahunan</option>
+                                    <option value="custom" {{ old('report_type') == 'custom' ? 'selected' : '' }}>Laporan Custom</option>
                                 </select>
                                 @error('report_type')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -79,10 +65,10 @@
                                 <label for="category" class="form-label">Kategori Laporan <span class="text-danger">*</span></label>
                                 <select name="category" id="category" required class="form-select @error('category') is-invalid @enderror">
                                     <option value="">Pilih Kategori</option>
-                                    <option value="performance">Laporan Kinerja</option>
-                                    <option value="assessment">Laporan Penilaian</option>
-                                    <option value="compliance">Laporan Kepatuhan</option>
-                                    <option value="summary">Laporan Ringkasan</option>
+                                    <option value="performance" {{ old('category') == 'performance' ? 'selected' : '' }}>Laporan Kinerja</option>
+                                    <option value="assessment" {{ old('category') == 'assessment' ? 'selected' : '' }}>Laporan Penilaian</option>
+                                    <option value="compliance" {{ old('category') == 'compliance' ? 'selected' : '' }}>Laporan Kepatuhan</option>
+                                    <option value="summary" {{ old('category') == 'summary' ? 'selected' : '' }}>Laporan Ringkasan</option>
                                 </select>
                                 @error('category')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -95,7 +81,7 @@
                                 <select name="period" id="period" required class="form-select @error('period') is-invalid @enderror">
                                     <option value="">Pilih Periode</option>
                                     @foreach($availablePeriods ?? [] as $availablePeriod)
-                                        <option value="{{ $availablePeriod['value'] }}">{{ $availablePeriod['label'] }}</option>
+                                        <option value="{{ $availablePeriod['value'] }}" {{ old('period') == $availablePeriod['value'] ? 'selected' : '' }}>{{ $availablePeriod['label'] }}</option>
                                     @endforeach
                                 </select>
                                 @error('period')
@@ -139,10 +125,13 @@
                                 @foreach($indicators as $indicator)
                                 <div class="col-md-6 mb-2">
                                     <div class="form-check form-check-card p-2 rounded">
-                                        <input type="checkbox" name="indicators[]" value="{{ $indicator->id }}" id="indicator_{{ $indicator->id }}" class="form-check-input">
+                                        <input type="checkbox" name="indicators[]" value="{{ $indicator->id }}" id="indicator_{{ $indicator->id }}" class="form-check-input" {{ in_array($indicator->id, (array) old('indicators')) ? 'checked' : '' }}>
                                         <label for="indicator_{{ $indicator->id }}" class="form-check-label">
                                             <span class="badge badge-neutral me-1">{{ $indicator->code }}</span>
                                             {{ $indicator->name }}
+                                            @if (auth()->user()->isAdmin() && $indicator->instansi)
+                                                <span class="badge badge-secondary ms-1">{{ $indicator->instansi->nama_instansi }}</span>
+                                            @endif
                                         </label>
                                     </div>
                                 </div>
@@ -166,7 +155,7 @@
                         <div class="col-12">
                             <div class="form-group mb-3">
                                 <label for="description" class="form-label">Deskripsi Laporan</label>
-                                <textarea name="description" id="description" rows="3" class="form-control @error('description') is-invalid @enderror" placeholder="Masukkan deskripsi laporan (opsional)"></textarea>
+                                <textarea name="description" id="description" rows="3" class="form-control @error('description') is-invalid @enderror" placeholder="Masukkan deskripsi laporan (opsional)">{{ old('description') }}</textarea>
                                 @error('description')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -174,19 +163,19 @@
                         </div>
                         <div class="col-md-4">
                             <div class="form-check mb-3">
-                                <input type="checkbox" name="include_assessments" id="include_assessments" value="1" class="form-check-input">
+                                <input type="checkbox" name="include_assessments" id="include_assessments" value="1" class="form-check-input" {{ old('include_assessments') ? 'checked' : '' }}>
                                 <label for="include_assessments" class="form-check-label">Sertakan Penilaian</label>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-check mb-3">
-                                <input type="checkbox" name="include_benchmarks" id="include_benchmarks" value="1" class="form-check-input">
+                                <input type="checkbox" name="include_benchmarks" id="include_benchmarks" value="1" class="form-check-input" {{ old('include_benchmarks') ? 'checked' : '' }}>
                                 <label for="include_benchmarks" class="form-check-label">Sertakan Benchmark</label>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-check mb-3">
-                                <input type="checkbox" name="include_recommendations" id="include_recommendations" value="1" class="form-check-input">
+                                <input type="checkbox" name="include_recommendations" id="include_recommendations" value="1" class="form-check-input" {{ old('include_recommendations') ? 'checked' : '' }}>
                                 <label for="include_recommendations" class="form-check-label">Sertakan Rekomendasi</label>
                             </div>
                         </div>
@@ -195,9 +184,9 @@
                                 <label for="format" class="form-label">Format Output <span class="text-danger">*</span></label>
                                 <select name="format" id="format" required class="form-select @error('format') is-invalid @enderror">
                                     <option value="">Pilih Format</option>
-                                    <option value="pdf">PDF</option>
-                                    <option value="excel">Excel</option>
-                                    <option value="word">Word</option>
+                                    <option value="pdf" {{ old('format') == 'pdf' ? 'selected' : '' }}>PDF</option>
+                                    <option value="excel" {{ old('format') == 'excel' ? 'selected' : '' }}>Excel</option>
+                                    <option value="word" {{ old('format') == 'word' ? 'selected' : '' }}>Word</option>
                                 </select>
                                 @error('format')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -218,7 +207,7 @@
                             <i class="fas fa-eye"></i>
                             <span class="ms-1">Pratinjau</span>
                         </button>
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary" {{ ($indicators ?? collect())->isEmpty() ? 'disabled' : '' }}>
                             <i class="fas fa-file-alt"></i>
                             <span class="ms-1">Buat Laporan</span>
                         </button>

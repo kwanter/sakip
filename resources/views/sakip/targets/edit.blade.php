@@ -23,20 +23,6 @@
             </div>
 
             <!-- Alert Notifications -->
-            @if($errors->any())
-            <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                <i class="fas fa-exclamation-circle alert-icon"></i>
-                <div class="alert-content">
-                    <div class="alert-title">Terdapat kesalahan:</div>
-                    <ul class="mb-0 mt-2">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-            @endif
 
             {{-- Warning for approved targets --}}
             @if($target->status === 'approved')

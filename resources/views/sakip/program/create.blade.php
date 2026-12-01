@@ -33,20 +33,6 @@
     @endif
 
     <!-- Alert Section -->
-    @if($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="fas fa-exclamation-circle alert-icon"></i>
-        <div>
-            <strong>Terjadi kesalahan</strong>
-            <ul class="mb-0 mt-2">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    @endif
 
     <!-- Form Card -->
     <div class="card">
@@ -84,6 +70,11 @@
                                 <select class="form-select @error('sasaran_strategis_id') is-invalid @enderror"
                                         id="sasaran_strategis_id" name="sasaran_strategis_id" required {{ $sasaranStrategis->isEmpty() ? 'disabled' : '' }}>
                                     <option value="">Pilih Instansi terlebih dahulu</option>
+                                    @foreach ($sasaranStrategis->where('instansi_id', old('instansi_id')) as $oldSasaran)
+                                        <option value="{{ $oldSasaran->id }}" {{ old('sasaran_strategis_id') == $oldSasaran->id ? 'selected' : '' }}>
+                                            {{ $oldSasaran->nama_strategis }}
+                                        </option>
+                                    @endforeach
                                 </select>
                                 @error('sasaran_strategis_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -229,11 +220,13 @@
 document.addEventListener('DOMContentLoaded', function() {
     const instansiSelect = document.getElementById('instansi_id');
     const sasaranSelect = document.getElementById('sasaran_strategis_id');
+    // After a validation redirect the server re-renders the old selection;
+    // keep it when the cascade reloads the full list (once: later reloads
+    // must not silently re-select a value the user did not pick this time).
+    let restoredSasaran = @json(old('sasaran_strategis_id'));
 
     // Cascade dropdown for Sasaran Strategis based on Instansi selection
-    instansiSelect.addEventListener('change', function() {
-        const instansiId = this.value;
-
+    function loadSasaranStrategis(instansiId) {
         // Clear current options
         sasaranSelect.innerHTML = '<option value="">Loading...</option>';
 
@@ -262,6 +255,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     option.textContent = 'Tidak ada sasaran strategis untuk instansi ini';
                     sasaranSelect.appendChild(option);
                 }
+
+                if (restoredSasaran) {
+                    sasaranSelect.value = restoredSasaran;
+                    restoredSasaran = null;
+                }
             })
             .catch(error => {
                 sasaranSelect.innerHTML = '<option value="">Error loading data</option>';
@@ -269,7 +267,16 @@ document.addEventListener('DOMContentLoaded', function() {
         } else {
             sasaranSelect.innerHTML = '<option value="">Pilih Instansi terlebih dahulu</option>';
         }
+    }
+
+    instansiSelect.addEventListener('change', function() {
+        loadSasaranStrategis(this.value);
     });
+
+    // A restored instansi selection (validation redirect) must reload its cascade
+    if (instansiSelect.value) {
+        loadSasaranStrategis(instansiSelect.value);
+    }
 
     // Format currency input
     const anggaranInput = document.getElementById('anggaran');

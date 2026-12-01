@@ -2,6 +2,8 @@
 
 namespace App\Traits;
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -58,7 +60,7 @@ trait WithDatabaseTransactions
                 'trace' => $e->getTraceAsString(),
                 'user_id' => auth()->id(),
                 'ip_address' => request()->ip(),
-                'request_data' => request->except(['password', 'password_confirmation', '_token']),
+                'request_data' => request()->except(['password', 'password_confirmation', '_token']),
             ]);
 
             // Re-throw the exception for controller-level handling
@@ -76,7 +78,7 @@ trait WithDatabaseTransactions
      * @param  string  $operationName  Human-readable operation name for logging
      * @param  string  $successMessage  Message to return on success
      * @param  string  $errorMessage  Message to return on failure
-     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
+     * @return JsonResponse|RedirectResponse
      */
     protected function runInTransactionWithErrorHandling(
         callable $callback,
@@ -123,9 +125,10 @@ trait WithDatabaseTransactions
                 ], 500);
             }
 
+            // The raw exception (SQL, file paths) goes to the log only, never to the flash.
             return redirect()
                 ->back()
-                ->with('error', $errorMessage.': '.$e->getMessage())
+                ->with('error', $errorMessage)
                 ->withInput();
         }
     }
