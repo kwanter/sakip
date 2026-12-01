@@ -1,0 +1,22 @@
+app/Models/EvidenceDocument.php
+  h_00672522f4dbdd 5,69-98
+app/Models/User.php
+  h_00672522f4dbdd 72-77,81
+app/Services/EvidenceDocumentService.php
+  h_00672522f4dbdd 601
+database/migrations/2026_11_25_000001_add_instansi_id_and_status_to_evidence_documents_table.php
+  h_00672522f4dbdd 1-54
+tests/Feature/EvidenceTenantIsolationTest.php
+  h_00672522f4dbdd 1-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "004d30d57079acacc953428c461b88632480c298",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
