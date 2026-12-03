@@ -1,0 +1,16 @@
+resources/views/admin/maintenance/index.blade.php
+  h_00672522f4dbdd 1-299
+tests/Feature/AdminMaintenanceViewTest.php
+  h_00672522f4dbdd 1-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fba930a0b99bd93449e8d3a278dfc1d1222516b0",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
