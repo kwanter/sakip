@@ -107,17 +107,26 @@ class EvidenceDocumentPolicy
 
     /**
      * Determine whether the user can delete the evidence document.
-     * Restricted to admins and only for draft status.
+     * Restricted to draft documents by admins or the uploading collector from
+     * the same institution.
      */
     public function delete(User $user, EvidenceDocument $document): bool
     {
-        // Only admin can delete documents
-        if (! $user->hasPermission('sakip.admin')) {
+        if ($document->status !== 'draft') {
             return false;
         }
 
-        // Can only delete draft documents
-        return $document->status === 'draft';
+        if ($user->hasPermission('sakip.admin')) {
+            return true;
+        }
+
+        if ($user->instansi_id !== $document->instansi_id) {
+            return false;
+        }
+
+        return $document->uploaded_by === $user->id
+            && ($user->hasPermission('edit-own-data-submissions')
+                || $user->hasPermission('sakip.data_collector'));
     }
 
     /**

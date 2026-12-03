@@ -24,7 +24,7 @@ class PerformanceDataValidator
         'actual_value' => 'required|numeric',
         'target_value' => 'nullable|numeric|min:0',
         'period' => 'required|date',
-        'collected_at' => 'required|date',
+        'collected_at' => 'nullable|date',
         'data_source' => 'nullable|string|max:255',
         'collection_method' => 'nullable|string|max:255',
         'status' => 'required|in:draft,submitted,validated,rejected',
@@ -99,7 +99,7 @@ class PerformanceDataValidator
             'actual_value' => $performanceData->actual_value,
             'target_value' => $performanceData->target_value,
             'period' => $performanceData->period,
-            'collected_at' => $performanceData->collected_at,
+            'collected_at' => $performanceData->collected_at ?? $performanceData->created_at ?? now(),
             'data_source' => $performanceData->data_source,
             'collection_method' => $performanceData->collection_method,
             'status' => $performanceData->status,
@@ -172,6 +172,12 @@ class PerformanceDataValidator
      */
     protected function validateAgainstHistoricalData(PerformanceData $performanceData): ?array
     {
+        if (empty($performanceData->performance_indicator_id)
+            || empty($performanceData->instansi_id)
+            || empty($performanceData->period)) {
+            return null;
+        }
+
         $result = [
             'errors' => [],
             'warnings' => [],
@@ -236,10 +242,10 @@ class PerformanceDataValidator
         ];
 
         $period = $performanceData->period;
-        $collectedAt = $performanceData->collected_at;
+        $collectedAt = $performanceData->collected_at ?? $performanceData->created_at;
         $validatedAt = $performanceData->validated_at;
 
-        if ($collectedAt) {
+        if ($collectedAt && $period) {
             $periodDate = Carbon::parse($period);
             $collectionDate = Carbon::parse($collectedAt);
 

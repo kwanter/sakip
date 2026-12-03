@@ -31,7 +31,7 @@
 
         @if($data->status === 'submitted')
         @can('validate', $data)
-        <form action="{{ route('sakip.data-collection.validate', $data) }}" method="POST" class="d-inline">
+        <form action="{{ route('sakip.data-collection.validate-record', $data) }}" method="POST" class="d-inline">
             @csrf
             <button type="submit" class="btn btn-primary btn-sm">
                 <i class="fas fa-check"></i>

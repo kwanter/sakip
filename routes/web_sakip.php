@@ -132,6 +132,10 @@ Route::prefix('sakip')
             DataCollectionController::class,
             'downloadEvidence',
         ])->name('sakip.evidence.download');
+        Route::delete('/evidence-documents/{evidence}', [
+            DataCollectionController::class,
+            'destroyEvidence',
+        ])->name('sakip.evidence.destroy');
 
         // Performance Data
         // Data Collection (single canonical group; was duplicated as
@@ -163,6 +167,10 @@ Route::prefix('sakip')
                 DataCollectionController::class,
                 'downloadSample',
             ])->name('sakip.data-collection.sample');
+            Route::get('/import', [
+                DataCollectionController::class,
+                'showImportForm',
+            ])->name('sakip.data-collection.import.form');
             Route::post('/import', [DataCollectionController::class, 'import'])
                 ->middleware(['secure.file.upload', 'throttle.bulk_operations'])
                 ->name('sakip.data-collection.import');
@@ -194,6 +202,10 @@ Route::prefix('sakip')
                 DataCollectionController::class,
                 'destroy',
             ])->name('sakip.data-collection.destroy');
+            Route::post('/{performanceData}/validate', [
+                DataCollectionController::class,
+                'validateRecord',
+            ])->name('sakip.data-collection.validate-record');
             Route::post('/{performanceData}/reject', [
                 DataCollectionController::class,
                 'reject',

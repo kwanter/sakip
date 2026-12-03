@@ -15,7 +15,7 @@
                     <span class="ms-1">Kembali</span>
                 </a>
                 <h1 class="page-header-title">Impor Data Kinerja</h1>
-                <p class="page-header-subtitle">Impor data kinerja secara massal menggunakan file Excel</p>
+                <p class="page-header-subtitle">Impor data kinerja secara massal menggunakan file CSV</p>
             </div>
         </div>
     </div>
@@ -28,10 +28,10 @@
         <div class="alert-content">
             <div class="alert-title">Petunjuk Penggunaan</div>
             <ul class="mb-0 mt-2 ps-4">
-                <li>Unduh template Excel terlebih dahulu</li>
+                <li>Unduh template CSV terlebih dahulu</li>
                 <li>Isi data sesuai format yang telah ditentukan</li>
                 <li>Pastikan kode indikator dan periode sudah benar</li>
-                <li>File yang diunggah harus berformat .xlsx atau .xls</li>
+                <li>File yang diunggah harus berformat .csv atau .txt</li>
                 <li>Maksimal ukuran file 10MB</li>
             </ul>
         </div>
@@ -46,7 +46,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <a href="{{ route('sakip.data-collection.template') }}" class="btn btn-primary btn-sm">
                     <i class="fas fa-download"></i>
-                    <span class="ms-1">Unduh Template Excel</span>
+                    <span class="ms-1">Unduh Template CSV</span>
                 </a>
 
                 <a href="{{ route('sakip.data-collection.sample') }}" class="btn btn-secondary btn-sm">
@@ -86,8 +86,11 @@
                             <label for="instansi_id" class="form-label">Instansi <span class="text-danger">*</span></label>
                             <select name="instansi_id" id="instansi_id" required class="form-select">
                                 <option value="">Pilih Instansi</option>
-                                @foreach($instansis as $instansi)
-                                    <option value="{{ $instansi->id }}">{{ $instansi->name }}</option>
+                                @foreach($instansis as $instansiItem)
+                                    <option value="{{ $instansiItem->id }}"
+                                        {{ old('instansi_id', auth()->user()?->instansi_id) == $instansiItem->id ? 'selected' : '' }}>
+                                        {{ $instansiItem->nama_instansi }}
+                                    </option>
                                 @endforeach
                             </select>
                             @error('instansi_id')
@@ -107,8 +110,8 @@
                 <div class="upload-area" id="drop-zone">
                     <i class="fas fa-cloud-upload-alt fa-2x text-muted mb-2"></i>
                     <p class="upload-text">Klik untuk memilih file atau drag and drop</p>
-                    <p class="upload-hint">Format: .xlsx, .xls (maksimal 10MB)</p>
-                    <input type="file" name="file" id="file" required class="d-none" accept=".xlsx,.xls">
+                    <p class="upload-hint">Format: .csv, .txt (maksimal 10MB)</p>
+                    <input type="file" name="file" id="file" required class="d-none" accept=".csv,.txt">
                 </div>
 
                 <!-- File Preview -->
@@ -281,9 +284,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function handleFile(file) {
         // Check file type
-        const allowedTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
-        if (!allowedTypes.includes(file.type)) {
-            alert('File harus berformat Excel (.xlsx atau .xls)');
+        const allowedTypes = ['text/csv', 'text/plain', 'application/csv'];
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (!allowedTypes.includes(file.type) && !['csv', 'txt'].includes(ext)) {
+            alert('File harus berformat CSV atau TXT (.csv atau .txt)');
             return;
         }
 

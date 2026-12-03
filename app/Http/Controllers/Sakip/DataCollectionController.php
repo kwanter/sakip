@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Data Collection Controller
@@ -992,6 +993,63 @@ class DataCollectionController extends Controller
     }
 
     /**
+     * Show the bulk CSV import form.
+     */
+    public function showImportForm()
+    {
+        $this->authorize('create', PerformanceData::class);
+
+        $user = Auth::user();
+        $isAdmin = $user->isAdmin();
+
+        $instansis = $isAdmin
+            ? $this->dropdownCache->getActiveInstansi()
+            : Instansi::whereKey($user->instansi_id)->get();
+
+        return view('sakip.data-collection.import', [
+            'year' => Carbon::now()->year,
+            'instansi' => $user->instansi,
+            'instansis' => $instansis,
+        ]);
+    }
+
+    /**
+     * Delete a draft evidence document belonging to the authorized user/tenant.
+     */
+    public function destroyEvidence(EvidenceDocument $evidence)
+    {
+        $this->authorize('delete', $evidence);
+
+        $oldValues = $evidence->toArray();
+        $instansiId = $evidence->instansi_id;
+        $fileName = $evidence->file_name;
+
+        $this->deleteEvidenceFile($evidence);
+
+        if (! $evidence->trashed()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus dokumen bukti.',
+            ], 500);
+        }
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'instansi_id' => $instansiId,
+            'action' => 'DELETE',
+            'module' => 'SAKIP',
+            'description' => "Menghapus dokumen bukti: {$fileName}",
+            'old_values' => $oldValues,
+            'new_values' => null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Dokumen bukti berhasil dihapus.',
+        ]);
+    }
+
+    /**
      * Download the CSV import template.
      */
     public function downloadTemplate()
@@ -1026,16 +1084,27 @@ class DataCollectionController extends Controller
     {
         $this->authorize('create', PerformanceData::class);
 
+        $user = Auth::user();
+        $isAdmin = $user->isAdmin();
+
         $validator = Validator::make($request->all(), [
             'file' => 'required|file|mimes:csv,txt|max:10240',
             'year' => 'required|integer|min:2020|max:'.Carbon::now()->year,
+            'instansi_id' => [
+                Rule::requiredIf($isAdmin && blank($user->instansi_id)),
+                'nullable',
+                'uuid',
+                'exists:instansis,id',
+            ],
         ]);
 
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();
         }
 
-        $user = Auth::user();
+        $targetInstansiId = $isAdmin
+            ? ($request->input('instansi_id') ?: $user->instansi_id)
+            : $user->instansi_id;
         $year = (int) $request->get('year');
         $rows = array_map('str_getcsv', file($request->file('file')->getRealPath()));
         array_shift($rows); // header
@@ -1053,7 +1122,7 @@ class DataCollectionController extends Controller
             $period = trim((string) $row[1]);
             $value = trim((string) $row[2]);
 
-            $indicator = PerformanceIndicator::where('instansi_id', $user->instansi_id)
+            $indicator = PerformanceIndicator::where('instansi_id', $targetInstansiId)
                 ->where('code', $code)
                 ->first();
 
@@ -1111,6 +1180,10 @@ class DataCollectionController extends Controller
             now()->addMinutes(30),
         );
 
+        $instansis = $isAdmin
+            ? $this->dropdownCache->getActiveInstansi()
+            : Instansi::whereKey($user->instansi_id)->get();
+
         return view('sakip.data-collection.import', [
             'previewData' => [
                 'import_id' => $importId,
@@ -1122,7 +1195,7 @@ class DataCollectionController extends Controller
             ],
             'year' => $year,
             'instansi' => $user->instansi,
-            'instansis' => collect(),
+            'instansis' => $instansis,
         ]);
     }
 
@@ -1187,12 +1260,34 @@ class DataCollectionController extends Controller
     }
 
     /**
-     * Validate data quality
+     * Validate data quality for a specified performance data record.
      */
     public function validateData(
         Request $request,
-        PerformanceData $performanceData,
+        ?PerformanceData $performanceData = null,
     ) {
+        if (! $performanceData || ! $performanceData->exists) {
+            $validator = Validator::make([
+                'performance_data_id' => $request->input('performance_data_id') ?? $request->input('id'),
+            ], [
+                'performance_data_id' => 'required|uuid',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ID data kinerja wajib valid.',
+                    'errors' => $validator->errors(),
+                ], 422);
+            }
+
+            $user = $request->user();
+            $performanceData = PerformanceData::when(
+                ! $user->isAdmin(),
+                fn ($q) => $q->where('instansi_id', $user->instansi_id),
+            )->findOrFail($validator->validated()['performance_data_id']);
+        }
+
         $this->authorize('validate', $performanceData);
 
         try {
@@ -1204,6 +1299,10 @@ class DataCollectionController extends Controller
                 'success' => true,
                 'data' => $validationResult,
             ]);
+        } catch (AuthorizationException $e) {
+            throw $e;
+        } catch (ModelNotFoundException $e) {
+            abort(404, 'Data kinerja tidak ditemukan.');
         } catch (\Exception $e) {
             \Log::error('Validate performance data error: '.$e->getMessage());
 
@@ -1215,6 +1314,41 @@ class DataCollectionController extends Controller
                 500,
             );
         }
+    }
+
+    /**
+     * Transition a submitted performance data record to validated.
+     */
+    public function validateRecord(Request $request, PerformanceData $performanceData)
+    {
+        $this->authorize('validate', $performanceData);
+
+        if ($performanceData->status !== 'submitted') {
+            return back()->with('error', 'Hanya data berstatus diajukan yang dapat divalidasi.');
+        }
+
+        $validated = $request->validate([
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $validationResult = $this->validationService->validatePerformanceData($performanceData);
+        if (! $validationResult['is_valid']) {
+            return back()->with('error', implode(' ', $validationResult['errors']));
+        }
+
+        $performanceData->validate($validated['notes'] ?? null);
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'instansi_id' => $performanceData->instansi_id,
+            'action' => 'VALIDATE',
+            'module' => 'SAKIP',
+            'description' => 'Memvalidasi data kinerja untuk indikator: '.($performanceData->indicator?->name ?? $performanceData->id),
+            'old_values' => ['status' => 'submitted'],
+            'new_values' => ['status' => 'validated'],
+        ]);
+
+        return back()->with('success', 'Data kinerja berhasil divalidasi.');
     }
 
     /**
