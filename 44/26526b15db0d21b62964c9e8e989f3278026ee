@@ -1,0 +1,22 @@
+app/Http/Controllers/Sakip/SakipAuditController.php
+  h_00672522f4dbdd 833-838
+app/Providers/TelescopeServiceProvider.php
+  h_00672522f4dbdd 22-24,34
+app/Services/ReportGenerationService.php
+  h_00672522f4dbdd 46-50,52
+database/factories/PerformanceDataFactory.php
+  h_00672522f4dbdd 7,44-45,47-50
+tests/TestCase.php
+  h_00672522f4dbdd 6,9-10,30-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4426526b15db0d21b62964c9e8e989f3278026ee",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
