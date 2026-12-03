@@ -19,20 +19,19 @@ class TelescopeServiceProvider extends ServiceProvider
             return;
         }
 
-        // Completely disable Telescope in production
-        if ($this->app->environment('production')) {
+        // Completely disable Telescope in production or when disabled via config
+        // to avoid accumulating static filter closures across application boots.
+        if ($this->app->environment('production') || ! (bool) $this->app->make('config')->get('telescope.enabled', false)) {
             Telescope::stopRecording();
 
             return;
         }
 
-        // Telescope::night();
-
         $this->hideSensitiveRequestDetails();
 
         $isLocal = $this->app->environment('local');
 
-        Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
+        Telescope::filter(static function (IncomingEntry $entry) use ($isLocal) {
             return $isLocal ||
                 $entry->isReportableException() ||
                 $entry->isFailedRequest() ||

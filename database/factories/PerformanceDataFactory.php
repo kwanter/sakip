@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
+use App\Models\Scopes\InstansiScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -41,15 +41,13 @@ class PerformanceDataFactory extends Factory
         $dataQuality = fake()->randomElement(['excellent', 'good', 'fair', 'poor']);
         $status = fake()->randomElement(['draft', 'submitted', 'validated', 'rejected']);
 
-        // The indicator is the tenant of record (PerformanceData::booted()
-        // derives instansi_id from it), so the factory always creates its own
-        // indicator. Reusing a shared one would let two rows collide on the
-        // unique (performance_indicator_id, instansi_id, period) index.
-        $indicator = PerformanceIndicator::factory()->create();
-
+        // Resolve indicator lazily so caller-supplied performance_indicator_id
+        // overrides never mint an orphan PerformanceIndicator in the background.
         return [
-            'performance_indicator_id' => $indicator->id,
-            'instansi_id' => $indicator->instansi_id,
+            'performance_indicator_id' => PerformanceIndicator::factory(),
+            'instansi_id' => fn (array $attributes) => PerformanceIndicator::withoutGlobalScope(InstansiScope::class)
+                ->whereKey($attributes['performance_indicator_id'])
+                ->value('instansi_id'),
             'submitted_by' => User::inRandomOrder()->first()->id ?? User::factory(),
             'period' => fake()->randomElement($periods),
             'actual_value' => $actualValue,

@@ -43,8 +43,13 @@ class ReportGenerationService
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
+        $pdfContent = $dompdf->output();
+        unset($dompdf, $html);
+        gc_collect_cycles();
+        gc_mem_caches();
+
         $path = $this->reportFilePath($report, 'pdf');
-        Storage::put($path, $dompdf->output());
+        Storage::put($path, $pdfContent);
 
         return $path;
     }

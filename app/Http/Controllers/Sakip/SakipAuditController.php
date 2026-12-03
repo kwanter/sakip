@@ -830,7 +830,12 @@ class SakipAuditController extends Controller
         $dompdf->setPaper('A4', 'landscape');
         $dompdf->render();
 
-        Storage::disk('local')->put($filePath, $dompdf->output());
+        $pdfContent = $dompdf->output();
+        unset($dompdf, $options, $html);
+        gc_collect_cycles();
+        gc_mem_caches();
+
+        Storage::disk('local')->put($filePath, $pdfContent);
 
         return ['file_path' => $filePath, 'file_name' => basename($filePath)];
     }
