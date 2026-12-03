@@ -1,0 +1,18 @@
+app/Http/Controllers/Sakip/ReportController.php
+  h_00672522f4dbdd 652-663,670-677,679,682,684-689,693,696,698,703-723,727-731
+resources/views/sakip/reports/index.blade.php
+  h_00672522f4dbdd 104-114,140,147
+tests/Feature/ReportApproveAndDownloadLinkTest.php
+  h_00672522f4dbdd 1-204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ef415bbbca60dd3d8afc3b6b85933d8b4264430",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
