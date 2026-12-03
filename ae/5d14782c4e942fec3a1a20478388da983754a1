@@ -1,0 +1,24 @@
+app/Http/Controllers/Sakip/SakipAuditController.php
+  h_00672522f4dbdd 9,11-13,18,20-23,52-79,96,194-195,198-202,214,217-265,305,320,322,339-343,368,381-412,528-532,534-535,541,547,576,584,586-588,591-599,690,692-718,720-721,725,727,729-746,751,753,755-791,796,798,800-834
+app/Policies/AuditLogPolicy.php
+  h_00672522f4dbdd 50-63
+resources/views/sakip/audit/index.blade.php
+  h_00672522f4dbdd 16-18,23-51,173,177,213-214,219-226,228-229,231-232,236-238,241-252,304-342,344-372,375-404,406-408,410-414,416-458,460-461
+resources/views/sakip/audit/show.blade.php
+  h_00672522f4dbdd 1-167
+routes/web_sakip.php
+  h_00672522f4dbdd 302-305,310-313
+tests/Feature/SakipAuditWorkflowTest.php
+  h_00672522f4dbdd 1-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ae5d14782c4e942fec3a1a20478388da983754a1",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
