@@ -1,7 +1,7 @@
 ---
 goal: Repository Architecture and Structure Documentation
 date_created: 2026-09-24
-last_updated: 2026-09-24
+last_updated: 2026-12-03
 status: 'Active'
 ---
 
@@ -267,6 +267,11 @@ php artisan test --coverage              # line coverage (PCOV is installed; bra
     - **S2** `app/Services/AdminTriageService::summaryFor()` / `verificationCountFor()` — `tests/Unit/Services/AdminTriageServiceTest.php`, real database and factories but **no `actingAs()`**, because the service applies agency coverage explicitly. The ambient `InstansiScope` is a documented no-op without an authenticated user, so this seam can prove nothing about ambient auth; S3 owns that invariant.
     - **S3** `GET /admin/dashboard` — `tests/Feature/AdminTriageLandingTest.php` (`actingAs()`, seeded permissions, driven through the router). It owns the ambient-auth invariant: a `Super Admin` render must equal a direct `summaryFor()` call made with no authenticated user.
     - **S4** the sidebar queue badge on `layouts.modern` — `tests/Feature/SidebarQueueBadgeTest.php`, driven through two routes owned by two controllers. **The badge sits inside `@can('manage-sakip')`** (`resources/views/layouts/modern.blade.php:81,88-93`) and that permission is defined and granted nowhere, so the seam is effectively Super-Admin-only today: never assert a badge without first establishing that the viewer may open its link.
+  - **Workflow defect remediation seams (2026-12-03):**
+    - Audit routes: `sakip.audit.changes` (`GET /sakip/audit/logs/{auditLog}/changes`) and `sakip.audit.download-export` (`GET /sakip/audit/download-export/{file}`) added in `routes/web_sakip.php` with `AuditLogPolicy` tenant isolation.
+    - New Blade views: `sakip.assessments.{show,edit}`, `sakip.audit.show`, and `admin.maintenance.index` (`layouts.modern`, CSP-nonced scripts, DOM-safe rendering).
+    - Regression test seams: `IndicatorPolicyAndInstansiAccessTest`, `ModernLayoutSidebarToggleTest`, `KegiatanWebFormFlowTest`, `IndicatorWebFormFlowTest`, `IndicatorShowRendersTest`, `ShowViewsWithoutSasaranStrategisTest`, `DataCollectionWebFlowTest`, `DataCollectionCreateSubmitContractTest`, `AssessmentWorkflowTest`, `ReportApproveAndDownloadLinkTest`, `SakipAuditWorkflowTest`, and `AdminMaintenanceViewTest`.
+    - Test suite 128 MB CLI memory seam: `TelescopeServiceProvider` returns early when disabled in config and binds a static filter closure, PDF exporters (`ReportGenerationService`, `SakipAuditController`) release Dompdf circular graphs and Zend MM slabs after output, `PerformanceDataFactory` resolves indicators lazily, and `tests/TestCase.php` runs `gc_mem_caches()` after `gc_collect_cycles()` when real allocated memory exceeds 64 MB.
 - **Fixtures:** 11 model factories exist (`User`, `Instansi`, `Program`, `Kegiatan`, `PerformanceIndicator`, `Target`, `PerformanceData`, `Assessment`, `AssessmentCriterion`, `EvidenceDocument`, `Report`). Seeders provide roles, permissions, instansi, and system settings. There is no factory for `SasaranStrategis`; create records explicitly or add a factory when a test needs one.
 
 ## 11. AI Agent Boundaries
