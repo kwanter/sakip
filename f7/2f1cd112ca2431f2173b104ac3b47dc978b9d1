@@ -1,0 +1,26 @@
+app/Http/Controllers/Sakip/DataCollectionController.php
+  h_00672522f4dbdd 25,995-1051,1087-1089,1093-1098,1105-1107,1125,1183-1186,1198,1263,1267,1269-1290,1302-1305,1319-1353
+app/Policies/EvidenceDocumentPolicy.php
+  h_00672522f4dbdd 110-111,115,119-129
+app/Services/Validation/PerformanceDataValidator.php
+  h_00672522f4dbdd 27,102,175-180,245,248
+resources/views/sakip/data-collection/import.blade.php
+  h_00672522f4dbdd 18,31,34,49,89-93,113-114,287-290
+resources/views/sakip/data-collection/show.blade.php
+  h_00672522f4dbdd 34
+routes/web_sakip.php
+  h_00672522f4dbdd 135-138,170-173,205-208
+tests/Feature/DataCollectionImportAndValidationTest.php
+  h_00672522f4dbdd 1-325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f72f1cd112ca2431f2173b104ac3b47dc978b9d1",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
