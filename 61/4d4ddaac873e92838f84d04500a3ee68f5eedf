@@ -1,0 +1,18 @@
+resources/views/sakip/kegiatan/show.blade.php
+  h_00672522f4dbdd 72-78
+resources/views/sakip/program/show.blade.php
+  h_00672522f4dbdd 59-66
+tests/Feature/ShowViewsWithoutSasaranStrategisTest.php
+  h_00672522f4dbdd 1-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "614d4ddaac873e92838f84d04500a3ee68f5eedf",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
