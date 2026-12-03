@@ -13,18 +13,42 @@
                 <h1 class="page-header-title">Audit & Compliance</h1>
                 <p class="page-header-subtitle">Monitor audit trails dan kepatuhan</p>
             </div>
-            <div class="page-header-actions">
-                @can('run-compliance-check', App\Models\SakipAudit::class)
-                <button type="button" data-onclick="runComplianceCheck()" class="btn btn-outline-danger">
+            <div class="page-header-actions d-flex flex-wrap gap-2">
+                @can('viewCompliance', App\Models\AuditLog::class)
+                <button type="button" id="runComplianceCheckBtn" data-url="{{ route('sakip.audit.run-compliance-check') }}" class="btn btn-outline-danger">
                     <i class="fas fa-shield-alt"></i>
                     <span class="ms-1">Jalankan Pemeriksaan</span>
                 </button>
                 @endcan
-                @can('generate-audit-report', App\Models\SakipAudit::class)
-                <a href="{{ route('sakip.audit.export-report') }}" class="btn btn-secondary">
-                    <i class="fas fa-file-export"></i>
-                    <span class="ms-1">Ekspor Laporan</span>
-                </a>
+                @can('export', App\Models\AuditLog::class)
+                <div class="btn-group">
+                    <a href="{{ route('sakip.audit.export-report', ['format' => 'csv']) }}"
+                       data-export-url="{{ route('sakip.audit.export-report', ['format' => 'csv']) }}"
+                       class="btn btn-secondary js-audit-export">
+                        <i class="fas fa-file-export"></i>
+                        <span class="ms-1">Ekspor Laporan</span>
+                    </a>
+                    <button type="button" class="btn btn-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="visually-hidden">Pilih Format Ekspor</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <a class="dropdown-item js-audit-export" href="{{ route('sakip.audit.export-report', ['format' => 'csv']) }}" data-export-url="{{ route('sakip.audit.export-report', ['format' => 'csv']) }}">
+                                Ekspor CSV (.csv)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item js-audit-export" href="{{ route('sakip.audit.export-report', ['format' => 'excel']) }}" data-export-url="{{ route('sakip.audit.export-report', ['format' => 'excel']) }}">
+                                Ekspor Excel (.xlsx)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item js-audit-export" href="{{ route('sakip.audit.export-report', ['format' => 'pdf']) }}" data-export-url="{{ route('sakip.audit.export-report', ['format' => 'pdf']) }}">
+                                Ekspor PDF (.pdf)
+                            </a>
+                        </li>
+                    </ul>
+                </div>
                 @endcan
             </div>
         </div>
@@ -146,11 +170,11 @@
                                 <span class="badge badge-neutral">{{ $violation['indicator_code'] ?? '' }}</span>
                                 <small class="text-muted d-block">{{ $violation['indicator_name'] ?? '' }}</small>
                                 @else
-                                <span class="text-muted">—</span>
+                                <span class="text-muted">-</span>
                                 @endif
                             </td>
                             <td>
-                                <span class="text-muted">—</span>
+                                <span class="text-muted">-</span>
                             </td>
                         </tr>
                         @empty
@@ -186,29 +210,45 @@
                             <th>Waktu</th>
                             <th>Pengguna</th>
                             <th>Aksi</th>
-                            <th>Sumber Daya</th>
-                            <th>Perubahan</th>
+                            <th>Deskripsi</th>
+                            <th class="text-end">Aksi Log</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($auditLogs ?? [] as $log)
+                        @php
+                            $actionUpper = strtoupper((string) ($log->action ?? ''));
+                            $actionBadge = str_contains($actionUpper, 'DELETE')
+                                ? 'danger'
+                                : (str_contains($actionUpper, 'UPDATE')
+                                    ? 'warning'
+                                    : (str_contains($actionUpper, 'CREATE') ? 'success' : 'primary'));
+                        @endphp
                         <tr>
-                            <td>{{ $log->created_at->translatedFormat('d M Y H:i') }}</td>
-                            <td>{{ $log->user->name ?? 'Sistem' }}</td>
+                            <td>{{ $log->created_at?->format('d M Y H:i') ?? '-' }}</td>
+                            <td>{{ $log->user?->name ?? 'Sistem' }}</td>
                             <td>
-                                <span class="badge badge-{{ $log->event_type === 'delete' ? 'danger' : ($log->event_type === 'update' ? 'warning' : ($log->event_type === 'create' ? 'success' : 'primary')) }}">
-                                    {{ ucfirst($log->event_type) }}
+                                <span class="badge badge-{{ $actionBadge }}">
+                                    {{ $log->action ?? '-' }}
                                 </span>
                             </td>
-                            <td>{{ class_basename($log->auditable_type) }} #{{ $log->auditable_id }}</td>
                             <td>
-                                @if($log->old_values || $log->new_values)
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-onclick="showChanges({{ $log->id }})">
-                                        <i class="fas fa-eye"></i> Lihat
-                                    </button>
-                                @else
-                                    <span class="text-muted">Tidak ada perubahan</span>
+                                <div>{{ $log->description ?? '-' }}</div>
+                                @if($log->model_type)
+                                    <small class="text-muted">{{ class_basename($log->model_type) }}</small>
                                 @endif
+                            </td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{{ route('sakip.audit.show-log', $log) }}" class="btn btn-outline-secondary">
+                                        <i class="fas fa-file-alt"></i> Detail
+                                    </a>
+                                    @if($log->old_values || $log->new_values)
+                                        <button type="button" class="btn btn-outline-primary js-show-changes" data-changes-url="{{ route('sakip.audit.changes', $log) }}">
+                                            <i class="fas fa-eye"></i> Lihat
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                         @empty
@@ -261,51 +301,163 @@
 
 @push('scripts')
 <script nonce="{{ app()->bound('csp-nonce') ? app('csp-nonce') : '' }}">
-function runComplianceCheck() {
-    if (confirm('Ini akan menjalankan pemeriksaan kepatuhan menyeluruh. Lanjutkan?')) {
-        fetch('{{ route('sakip.audit.run-compliance-check') }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+document.addEventListener('DOMContentLoaded', function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+
+    function formatChangeValue(val) {
+        if (val === null || val === undefined || val === '') {
+            return '-';
+        }
+        if (typeof val === 'object') {
+            return JSON.stringify(val, null, 2);
+        }
+        return String(val);
+    }
+
+    function renderChangesTable(container, payload) {
+        container.textContent = '';
+
+        const meta = document.createElement('p');
+        meta.className = 'text-muted small mb-3';
+        meta.textContent = (payload.action || '-') + ' | ' + (payload.user || 'Sistem') + ' | ' + (payload.description || '-');
+        container.appendChild(meta);
+
+        const changes = payload.changes || {};
+        const keys = Object.keys(changes);
+        if (keys.length === 0) {
+            const emptyMsg = document.createElement('p');
+            emptyMsg.className = 'text-muted mb-0';
+            emptyMsg.textContent = 'Tidak ada perubahan kolom yang tercatat.';
+            container.appendChild(emptyMsg);
+            return;
+        }
+
+        const table = document.createElement('table');
+        table.className = 'table table-sm table-bordered mb-0';
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        ['Kolom', 'Nilai Lama', 'Nilai Baru'].forEach(function (label) {
+            const th = document.createElement('th');
+            th.textContent = label;
+            headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        keys.forEach(function (key) {
+            const tr = document.createElement('tr');
+            const tdKey = document.createElement('td');
+            tdKey.className = 'fw-bold';
+            tdKey.textContent = key;
+
+            const tdOld = document.createElement('td');
+            const preOld = document.createElement('pre');
+            preOld.className = 'mb-0 small';
+            preOld.textContent = formatChangeValue(changes[key]?.old);
+            tdOld.appendChild(preOld);
+
+            const tdNew = document.createElement('td');
+            const preNew = document.createElement('pre');
+            preNew.className = 'mb-0 small';
+            preNew.textContent = formatChangeValue(changes[key]?.new);
+            tdNew.appendChild(preNew);
+
+            tr.appendChild(tdKey);
+            tr.appendChild(tdOld);
+            tr.appendChild(tdNew);
+            tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        container.appendChild(table);
+    }
+
+    const complianceBtn = document.getElementById('runComplianceCheckBtn');
+    if (complianceBtn) {
+        complianceBtn.addEventListener('click', function () {
+            if (!confirm('Ini akan menjalankan pemeriksaan kepatuhan menyeluruh. Lanjutkan?')) {
+                return;
             }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                showNotification('Pemeriksaan kepatuhan selesai. Ditemukan ' + data.violations_count + ' pelanggaran.', 'success');
-                setTimeout(() => location.reload(), 1500);
-            } else {
-                showNotification('Pemeriksaan kepatuhan gagal: ' + data.message, 'danger');
-            }
-        })
-        .catch(error => {
-            showNotification('Terjadi kesalahan saat menjalankan pemeriksaan kepatuhan', 'danger');
+
+            fetch(complianceBtn.getAttribute('data-url'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                }
+            })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                if (data.success) {
+                    const count = data.data && typeof data.data.total_violations !== 'undefined' ? data.data.total_violations : 0;
+                    if (typeof showNotification === 'function') {
+                        showNotification('Pemeriksaan kepatuhan selesai. Ditemukan ' + count + ' pelanggaran.', 'success');
+                    }
+                    setTimeout(function () { location.reload(); }, 1200);
+                } else if (typeof showNotification === 'function') {
+                    showNotification('Pemeriksaan kepatuhan gagal: ' + (data.message || 'Unknown error'), 'danger');
+                }
+            })
+            .catch(function () {
+                if (typeof showNotification === 'function') {
+                    showNotification('Terjadi kesalahan saat menjalankan pemeriksaan kepatuhan', 'danger');
+                }
+            });
         });
     }
-}
 
-function showChanges(logId) {
-    fetch(`/sakip/audit/logs/${logId}/changes`)
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // Server-sanitized HTML content
-                const contentDiv = document.getElementById('changesContent');
-                contentDiv.textContent = '';
-                const temp = document.createElement('div');
-                temp.innerHTML = data.html;
-                while (temp.firstChild) {
-                    contentDiv.appendChild(temp.firstChild);
-                }
-
-                const modal = new bootstrap.Modal(document.getElementById('changesModal'));
-                modal.show();
+    document.querySelectorAll('.js-show-changes').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const url = button.getAttribute('data-changes-url');
+            if (!url) {
+                return;
             }
-        })
-        .catch(error => {
-            showNotification('Gagal memuat detail perubahan', 'danger');
+
+            fetch(url, { headers: { 'Accept': 'application/json' } })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (data.success && data.data) {
+                        const contentDiv = document.getElementById('changesContent');
+                        renderChangesTable(contentDiv, data.data);
+                        const modalEl = document.getElementById('changesModal');
+                        if (modalEl && window.bootstrap) {
+                            new bootstrap.Modal(modalEl).show();
+                        }
+                    }
+                })
+                .catch(function () {
+                    if (typeof showNotification === 'function') {
+                        showNotification('Gagal memuat detail perubahan', 'danger');
+                    }
+                });
         });
-}
+    });
+
+    document.querySelectorAll('.js-audit-export').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            event.preventDefault();
+            const exportUrl = link.getAttribute('data-export-url') || link.getAttribute('href');
+            if (!exportUrl) {
+                return;
+            }
+
+            fetch(exportUrl, { headers: { 'Accept': 'application/json' } })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (data.success && data.data && data.data.download_url) {
+                        window.location.href = data.data.download_url;
+                    } else if (typeof showNotification === 'function') {
+                        showNotification(data.message || 'Gagal mengekspor log audit.', 'danger');
+                    }
+                })
+                .catch(function () {
+                    if (typeof showNotification === 'function') {
+                        showNotification('Terjadi kesalahan saat mengekspor log audit.', 'danger');
+                    }
+                });
+        });
+    });
+});
 </script>
 @endpush

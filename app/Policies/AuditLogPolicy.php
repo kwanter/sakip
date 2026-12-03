@@ -47,7 +47,20 @@ class AuditLogPolicy
      */
     public function view(User $user, AuditLog $auditLog)
     {
-        return $user->hasPermissionTo('view-audit-trails');
+        if ($user->hasRole(SystemRoles::SUPER_ADMIN)) {
+            return true;
+        }
+
+        if (! $user->can('view-audit-trails')) {
+            return false;
+        }
+
+        if ($user->can('view-all-audit-logs')) {
+            return true;
+        }
+
+        return $auditLog->user_id === $user->id
+            || ($user->instansi_id !== null && $auditLog->instansi_id === $user->instansi_id);
     }
 
     /**

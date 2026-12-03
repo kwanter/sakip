@@ -299,10 +299,18 @@ Route::prefix('sakip')
                 SakipAuditController::class,
                 'show',
             ])->name('sakip.audit.show-log');
+            Route::get('/logs/{auditLog}/changes', [
+                SakipAuditController::class,
+                'getChanges',
+            ])->name('sakip.audit.changes');
             Route::get('/export-report', [
                 SakipAuditController::class,
                 'export',
             ])->middleware('throttle.export')->name('sakip.audit.export-report');
+            Route::get('/download-export/{file}', [
+                SakipAuditController::class,
+                'downloadExport',
+            ])->where('file', '[A-Za-z0-9._-]+')->name('sakip.audit.download-export');
         });
 
         // API endpoints for AJAX
