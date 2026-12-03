@@ -889,7 +889,6 @@ class PerformanceIndicatorController extends Controller
         $currentData = $indicator
             ->performanceData()
             ->where('period', 'like', $currentYear.'%')
-            ->with('target')
             ->get();
 
         $currentPerformance = 0;
@@ -913,7 +912,6 @@ class PerformanceIndicatorController extends Controller
         $lastYearData = $indicator
             ->performanceData()
             ->where('period', 'like', $lastYear.'%')
-            ->with('target')
             ->get();
 
         $lastYearPerformance = 0;
