@@ -9,7 +9,8 @@ class InstansiPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user !== null;
+        // Super Admin bypass is handled by Gate::before
+        return $user->hasAnyRole(['Executive', 'Government Official', 'Assessor']);
     }
 
     public function view(User $user, Instansi $instansi): bool
