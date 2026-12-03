@@ -377,55 +377,27 @@ class AssessmentController extends Controller
 
         try {
             $assessment->load([
-                'indicator',
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with([
+                        'indicator' => fn ($indQ) => $indQ->withoutGlobalScope(InstansiScope::class)->with('instansi'),
+                        'instansi',
+                        'evidenceDocuments',
+                    ]),
                 'assessor',
-                'reviewer',
-                'criteriaScores.criterion',
-                'performanceData',
-                'evidenceDocuments',
-                'approvalHistory',
+                'creator',
+                'updater',
+                'assessmentCriteria' => fn ($q) => $q->orderBy('created_at')->orderBy('criteria_name'),
             ]);
 
-            // Get assessment criteria
-            $criteria = AssessmentCriterion::where(
-                'category',
-                $assessment->indicator->category,
-            )
-                ->orWhere('category', 'general')
-                ->orderBy('order')
-                ->get();
+            $scoring = $this->assessmentService->calculateDetailedScoring($assessment);
 
-            // Calculate detailed scoring
-            $scoring = $this->assessmentService->calculateDetailedScoring(
-                $assessment,
-            );
-
-            // Get related assessments
-            $relatedAssessments = Assessment::where(
-                'performance_data_id',
-                $assessment->performance_data_id,
-            )
-                ->where('id', '!=', $assessment->id)
-                ->orderBy('created_at', 'desc')
-                ->limit(5)
-                ->get();
-
-            return view(
-                'sakip.assessments.show',
-                compact(
-                    'assessment',
-                    'criteria',
-                    'scoring',
-                    'relatedAssessments',
-                ),
-            );
-        } catch (\Exception $e) {
+            return view('sakip.assessments.show', compact('assessment', 'scoring'));
+        } catch (\Throwable $e) {
             Log::error('Show assessment error: '.$e->getMessage());
 
-            return back()->with(
-                'error',
-                'Terjadi kesalahan saat memuat detail penilaian.',
-            );
+            return redirect()
+                ->route('sakip.assessments.index')
+                ->with('error', 'Terjadi kesalahan saat memuat detail penilaian.');
         }
     }
 
@@ -437,36 +409,29 @@ class AssessmentController extends Controller
         $this->authorize('update', $assessment);
 
         try {
-            $assessment->load(['indicator', 'criteriaScores.criterion']);
-
-            // Check if assessment can be edited
             if (! $this->assessmentService->canEditAssessment($assessment)) {
-                return back()->with(
-                    'warning',
-                    'Penilaian ini tidak dapat diubah karena sudah dalam proses persetujuan atau telah disetujui.',
-                );
+                return redirect()
+                    ->route('sakip.assessments.show', $assessment)
+                    ->with('warning', 'Penilaian ini tidak dapat diubah karena sudah dalam proses review atau telah disetujui.');
             }
 
-            // Get assessment criteria
-            $criteria = AssessmentCriterion::where(
-                'category',
-                $assessment->indicator->category,
-            )
-                ->orWhere('category', 'general')
-                ->orderBy('order')
-                ->get();
+            $assessment->load([
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with([
+                        'indicator' => fn ($indQ) => $indQ->withoutGlobalScope(InstansiScope::class)->with('instansi'),
+                        'instansi',
+                    ]),
+                'assessor',
+                'assessmentCriteria' => fn ($q) => $q->orderBy('created_at')->orderBy('criteria_name'),
+            ]);
 
-            return view(
-                'sakip.assessments.edit',
-                compact('assessment', 'criteria'),
-            );
-        } catch (\Exception $e) {
+            return view('sakip.assessments.edit', compact('assessment'));
+        } catch (\Throwable $e) {
             Log::error('Edit assessment error: '.$e->getMessage());
 
-            return back()->with(
-                'error',
-                'Terjadi kesalahan saat memuat formulir edit penilaian.',
-            );
+            return redirect()
+                ->route('sakip.assessments.show', $assessment)
+                ->with('error', 'Terjadi kesalahan saat memuat formulir edit penilaian.');
         }
     }
 
@@ -477,25 +442,61 @@ class AssessmentController extends Controller
     {
         $this->authorize('update', $assessment);
 
+        if (! $this->assessmentService->canEditAssessment($assessment)) {
+            $message = 'Penilaian ini tidak dapat diubah.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('warning', $message);
+        }
+
         $validator = Validator::make($request->all(), [
-            'criteria_scores' => 'required|array',
-            'criteria_scores.*' => 'required|numeric|between:0,100',
-            'overall_score' => 'required|numeric|between:0,100',
+            'assessment_type' => 'nullable|in:monthly,quarterly,semester,annual',
+            'priority' => 'nullable|in:low,medium,high',
+            'overall_score' => 'required_without:criteria|nullable|numeric|between:0,100',
+            'criteria' => 'nullable|array',
+            'criteria.*.id' => 'nullable|uuid',
+            'criteria.*.criteria_name' => 'required_with:criteria|string|max:255',
+            'criteria.*.score' => 'required_with:criteria|numeric|between:0,100',
+            'criteria.*.weight' => 'nullable|numeric|min:0.01|max:100',
+            'criteria.*.justification' => 'nullable|string|max:1000',
+            'comments' => 'nullable|string|max:2000',
+            'recommendations' => 'nullable|string|max:2000',
             'strengths' => 'nullable|string|max:2000',
             'weaknesses' => 'nullable|string|max:2000',
-            'recommendations' => 'nullable|string|max:2000',
-            'notes' => 'nullable|string|max:1000',
         ]);
 
         if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
+            if ($request->expectsJson()) {
+                return response()->json(
+                    [
+                        'success' => false,
+                        'message' => 'Validasi gagal.',
+                        'errors' => $validator->errors(),
+                    ],
+                    422,
+                );
+            }
+
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $criteriaProvided = $request->exists('criteria') || $request->boolean('criteria_submitted');
+        $criteriaRows = collect($request->input('criteria', []))
+            ->filter(fn ($item) => is_array($item) && filled($item['criteria_name'] ?? null))
+            ->values();
+
+        $overallScore = $this->resolveOverallScore(
+            $request->input('overall_score'),
+            $criteriaProvided ? $criteriaRows->all() : [],
+        );
+
+        if ($overallScore === null && $criteriaProvided && $criteriaRows->isEmpty()) {
+            $message = 'Skor penilaian wajib diisi.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->back()->withErrors(['overall_score' => $message])->withInput();
         }
 
         DB::beginTransaction();
@@ -503,178 +504,209 @@ class AssessmentController extends Controller
             $user = Auth::user();
             $oldValues = $assessment->toArray();
 
-            // Check if assessment can be updated
-            if (! $this->assessmentService->canEditAssessment($assessment)) {
-                return response()->json(
-                    [
-                        'success' => false,
-                        'message' => 'Penilaian ini tidak dapat diubah.',
-                    ],
-                    422,
-                );
-            }
+            $performanceData = PerformanceData::withTrashed()
+                ->withoutGlobalScope(InstansiScope::class)
+                ->with(['indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)])
+                ->find($assessment->performance_data_id);
 
-            // Update assessment
-            $assessment->update([
-                'overall_score' => $request->get('overall_score'),
-                'strengths' => $request->get('strengths'),
-                'weaknesses' => $request->get('weaknesses'),
-                'recommendations' => $request->get('recommendations'),
-                'notes' => $request->get('notes'),
-                'updated_by' => $user->id,
-            ]);
+            if ($criteriaProvided) {
+                $keptIds = [];
+                foreach ($criteriaRows as $row) {
+                    $existingCriterion = ! empty($row['id'])
+                        ? $assessment->assessmentCriteria()->whereKey($row['id'])->first()
+                        : null;
 
-            // Update criteria scores
-            // PERFORMANCE: Use bulk operations to avoid N+1 query problem
-            $now = now();
-            $criteriaScores = $assessment
-                ->criteriaScores()
-                ->whereIn('assessment_criterion_id', array_keys($request->get('criteria_scores')))
-                ->get()
-                ->keyBy('assessment_criterion_id');
+                    if ($existingCriterion) {
+                        $existingCriterion->update([
+                            'criteria_name' => $row['criteria_name'],
+                            'score' => round((float) $row['score'], 2),
+                            'weight' => round((float) ($row['weight'] ?? 1.0), 2),
+                            'justification' => $row['justification'] ?? null,
+                            'updated_by' => $user->id,
+                        ]);
+                        $keptIds[] = $existingCriterion->id;
+                    } else {
+                        $created = $assessment->assessmentCriteria()->create([
+                            'criteria_name' => $row['criteria_name'],
+                            'score' => round((float) $row['score'], 2),
+                            'weight' => round((float) ($row['weight'] ?? 1.0), 2),
+                            'justification' => $row['justification'] ?? null,
+                            'created_by' => $user->id,
+                            'updated_by' => $user->id,
+                        ]);
+                        $keptIds[] = $created->id;
+                    }
+                }
 
-            $updateData = [];
-            $insertData = [];
-
-            foreach ($request->get('criteria_scores') as $criterionId => $score) {
-                if (isset($criteriaScores[$criterionId])) {
-                    $updateData[] = [
-                        'id' => $criteriaScores[$criterionId]->id,
-                        'score' => $score,
-                        'updated_by' => $user->id,
-                        'updated_at' => $now,
-                    ];
+                if ($keptIds === []) {
+                    $assessment->assessmentCriteria()->delete();
                 } else {
-                    $insertData[] = [
-                        'assessment_id' => $assessment->id,
-                        'assessment_criterion_id' => $criterionId,
-                        'score' => $score,
-                        'created_by' => $user->id,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
+                    $assessment->assessmentCriteria()->whereNotIn('id', $keptIds)->delete();
                 }
             }
 
-            // Bulk update and insert
-            if (! empty($updateData)) {
-                \DB::table('assessment_criteria_scores')->upsert(
-                    $updateData,
-                    ['id'],
-                    ['score', 'updated_by', 'updated_at']
-                );
+            $metadata = is_array($assessment->metadata) ? $assessment->metadata : [];
+            foreach (['assessment_type', 'priority'] as $metaSelect) {
+                if ($request->filled($metaSelect)) {
+                    $metadata[$metaSelect] = $request->input($metaSelect);
+                }
+            }
+            foreach (['strengths', 'weaknesses'] as $metaText) {
+                if ($request->exists($metaText)) {
+                    $value = $request->input($metaText);
+                    if ($value === null || $value === '') {
+                        unset($metadata[$metaText]);
+                    } else {
+                        $metadata[$metaText] = $value;
+                    }
+                }
             }
 
-            if (! empty($insertData)) {
-                $assessment->criteriaScores()->insert($insertData);
+            if ($overallScore !== null) {
+                $assessment->overall_score = $overallScore;
             }
+            if ($request->exists('comments')) {
+                $assessment->comments = $request->input('comments');
+            }
+            if ($request->exists('recommendations')) {
+                $assessment->recommendations = $request->input('recommendations');
+            }
+            $assessment->metadata = $metadata;
+            $assessment->updated_by = $user->id;
+            $assessment->save();
 
-            // Log the activity
+            $indicatorName = $performanceData?->indicator?->name ?? 'Indikator Kinerja';
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $performanceData?->instansi_id ?? $user->instansi_id,
                 'action' => 'UPDATE',
                 'module' => 'SAKIP',
-                'description' => "Memperbarui penilaian untuk indikator: {$assessment->indicator->name}",
+                'description' => "Memperbarui penilaian untuk indikator: {$indicatorName}",
                 'old_values' => $oldValues,
                 'new_values' => $assessment->fresh()->toArray(),
             ]);
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Penilaian berhasil diperbarui.',
-                'data' => [
-                    'id' => $assessment->id,
-                    'status' => $assessment->status,
-                ],
-            ]);
-        } catch (\Exception $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penilaian berhasil diperbarui.',
+                    'data' => [
+                        'id' => $assessment->id,
+                        'status' => $assessment->status,
+                    ],
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.assessments.show', $assessment)
+                ->with('success', 'Penilaian berhasil diperbarui.');
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Update assessment error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat memperbarui penilaian.',
-                ],
-                500,
-            );
+            $errorMessage = 'Terjadi kesalahan saat memperbarui penilaian.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->back()->with('error', $errorMessage)->withInput();
         }
     }
 
     /**
      * Submit assessment for review
      */
-    public function submitForReview(Assessment $assessment)
+    public function submitForReview(Request $request, Assessment $assessment)
     {
         $this->authorize('submitForReview', $assessment);
+
+        if ($assessment->status !== 'pending') {
+            $message = 'Hanya penilaian berstatus draft/revisi yang dapat dikirim untuk review.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('warning', $message);
+        }
 
         DB::beginTransaction();
         try {
             $user = Auth::user();
             $oldStatus = $assessment->status;
 
-            // Update assessment status
-            $assessment->update([
-                'status' => 'pending_review',
-                'submitted_at' => Carbon::now(),
-                'submitted_by' => $user->id,
-                'updated_by' => $user->id,
-            ]);
+            $performanceData = PerformanceData::withTrashed()
+                ->withoutGlobalScope(InstansiScope::class)
+                ->with(['indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)])
+                ->find($assessment->performance_data_id);
 
-            // Notify reviewer
-            if ($assessment->reviewer) {
-                $this->notificationService->notifyAssessmentSubmission(
-                    $assessment->reviewer,
-                    $assessment,
-                );
-            }
+            $metadata = is_array($assessment->metadata) ? $assessment->metadata : [];
+            $metadata['submission'] = [
+                'by' => $user->id,
+                'by_name' => $user->name,
+                'submitted_at' => Carbon::now()->toIso8601String(),
+            ];
 
-            // Log the activity
+            $assessment->status = 'in_review';
+            $assessment->assessed_at = $assessment->assessed_at ?? Carbon::now();
+            $assessment->metadata = $metadata;
+            $assessment->updated_by = $user->id;
+            $assessment->save();
+
+            $this->notificationService->notifyAssessmentSubmission($assessment);
+
+            $indicatorName = $performanceData?->indicator?->name ?? 'Indikator Kinerja';
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $performanceData?->instansi_id ?? $user->instansi_id,
                 'action' => 'SUBMIT_FOR_REVIEW',
                 'module' => 'SAKIP',
-                'description' => "Mengirim penilaian untuk direview: {$assessment->indicator->name}",
+                'description' => "Mengirim penilaian untuk direview: {$indicatorName}",
                 'old_values' => ['status' => $oldStatus],
-                'new_values' => ['status' => 'pending_review'],
+                'new_values' => ['status' => 'in_review'],
             ]);
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Penilaian berhasil dikirim untuk direview.',
-                'data' => [
-                    'id' => $assessment->id,
-                    'status' => $assessment->status,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error(
-                'Submit assessment for review error: '.$e->getMessage(),
-            );
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penilaian berhasil dikirim untuk direview.',
+                    'data' => [
+                        'id' => $assessment->id,
+                        'status' => $assessment->status,
+                    ],
+                ]);
+            }
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat mengirim penilaian untuk direview.',
-                ],
-                500,
-            );
+            return redirect()
+                ->route('sakip.assessments.show', $assessment)
+                ->with('success', 'Penilaian berhasil dikirim untuk direview.');
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Submit assessment for review error: '.$e->getMessage());
+
+            $errorMessage = 'Terjadi kesalahan saat mengirim penilaian untuk direview.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('error', $errorMessage);
         }
     }
 
     /**
-     * Review assessment
+     * Review assessment (maps decision onto DB enum: approved -> approved, needs_revision -> pending, rejected -> completed)
      */
     public function review(Request $request, Assessment $assessment)
     {
         $this->authorize('review', $assessment);
+
+        if ($assessment->status !== 'in_review') {
+            $message = 'Hanya penilaian berstatus menunggu review yang dapat direview.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('warning', $message);
+        }
 
         $validator = Validator::make($request->all(), [
             'review_decision' => 'required|in:approved,rejected,needs_revision',
@@ -683,129 +715,139 @@ class AssessmentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
+            if ($request->expectsJson()) {
+                return response()->json(
+                    [
+                        'success' => false,
+                        'message' => 'Validasi gagal.',
+                        'errors' => $validator->errors(),
+                    ],
+                    422,
+                );
+            }
+
+            return redirect()->back()->withErrors($validator)->withInput();
         }
 
         DB::beginTransaction();
         try {
             $user = Auth::user();
             $oldStatus = $assessment->status;
-            $reviewDecision = $request->get('review_decision');
+            $reviewDecision = $request->input('review_decision');
 
-            // Update assessment based on review decision
-            $updateData = [
-                'reviewer_id' => $user->id,
-                'review_comments' => $request->get('review_comments'),
-                'review_score' => $request->get('review_score'),
-                'reviewed_at' => Carbon::now(),
-                'updated_by' => $user->id,
+            $performanceData = PerformanceData::withTrashed()
+                ->withoutGlobalScope(InstansiScope::class)
+                ->with(['indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)])
+                ->find($assessment->performance_data_id);
+
+            $mappedStatus = match ($reviewDecision) {
+                'approved' => 'approved',
+                'needs_revision' => 'pending',
+                'rejected' => 'completed',
+            };
+
+            $reviewEntry = [
+                'decision' => $reviewDecision,
+                'comments' => $request->input('review_comments'),
+                'review_score' => $request->filled('review_score') ? round((float) $request->input('review_score'), 2) : null,
+                'reviewed_by' => $user->id,
+                'reviewed_by_name' => $user->name,
+                'reviewed_at' => Carbon::now()->toIso8601String(),
             ];
 
-            switch ($reviewDecision) {
-                case 'approved':
-                    $updateData['status'] = 'approved';
-                    $updateData['approved_at'] = Carbon::now();
-                    $updateData['approved_by'] = $user->id;
-                    break;
-                case 'rejected':
-                    $updateData['status'] = 'rejected';
-                    break;
-                case 'needs_revision':
-                    $updateData['status'] = 'needs_revision';
-                    break;
+            $metadata = is_array($assessment->metadata) ? $assessment->metadata : [];
+            $history = is_array($metadata['review_history'] ?? null) ? $metadata['review_history'] : [];
+            $history[] = $reviewEntry;
+            $metadata['review'] = $reviewEntry;
+            $metadata['review_history'] = $history;
+
+            $assessment->status = $mappedStatus;
+            $assessment->approved_at = $reviewDecision === 'approved' ? Carbon::now() : null;
+            if ($request->filled('review_score')) {
+                $assessment->overall_score = round((float) $request->input('review_score'), 2);
             }
+            $assessment->metadata = $metadata;
+            $assessment->updated_by = $user->id;
+            $assessment->save();
 
-            $assessment->update($updateData);
-
-            // Notify assessor
             $this->notificationService->notifyAssessmentReview(
-                $assessment->assessor,
                 $assessment,
                 $reviewDecision,
+                $request->input('review_comments'),
             );
 
-            // Log the activity
+            $indicatorName = $performanceData?->indicator?->name ?? 'Indikator Kinerja';
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $performanceData?->instansi_id ?? $user->instansi_id,
                 'action' => 'REVIEW',
                 'module' => 'SAKIP',
-                'description' => "Mereview penilaian: {$assessment->indicator->name} (Keputusan: {$reviewDecision})",
+                'description' => "Mereview penilaian: {$indicatorName} (Keputusan: {$reviewDecision})",
                 'old_values' => ['status' => $oldStatus],
-                'new_values' => ['status' => $updateData['status']],
+                'new_values' => ['status' => $mappedStatus, 'decision' => $reviewDecision],
             ]);
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Penilaian berhasil direview.',
-                'data' => [
-                    'id' => $assessment->id,
-                    'status' => $assessment->status,
-                    'decision' => $reviewDecision,
-                ],
-            ]);
-        } catch (\Exception $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penilaian berhasil direview.',
+                    'data' => [
+                        'id' => $assessment->id,
+                        'status' => $assessment->status,
+                        'decision' => $reviewDecision,
+                    ],
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.assessments.show', $assessment)
+                ->with('success', 'Penilaian berhasil direview.');
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Review assessment error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat mereview penilaian.',
-                ],
-                500,
-            );
+            $errorMessage = 'Terjadi kesalahan saat mereview penilaian.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('error', $errorMessage);
         }
     }
 
     /**
-     * Delete assessment
+     * Delete assessment (soft-deletes assessment and its criteria while keeping PerformanceData evidence intact)
      */
-    public function destroy(Assessment $assessment)
+    public function destroy(Request $request, Assessment $assessment)
     {
         $this->authorize('delete', $assessment);
+
+        if (! $this->assessmentService->canDeleteAssessment($assessment)) {
+            $message = 'Penilaian ini tidak dapat dihapus karena sudah disetujui.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('warning', $message);
+        }
 
         DB::beginTransaction();
         try {
             $user = Auth::user();
-            $indicatorName = $assessment->indicator->name;
+            $performanceData = PerformanceData::withTrashed()
+                ->withoutGlobalScope(InstansiScope::class)
+                ->with(['indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)])
+                ->find($assessment->performance_data_id);
+
+            $indicatorName = $performanceData?->indicator?->name ?? 'Indikator Kinerja';
             $oldValues = $assessment->toArray();
 
-            // Check if assessment can be deleted
-            if (! $this->assessmentService->canDeleteAssessment($assessment)) {
-                return response()->json(
-                    [
-                        'success' => false,
-                        'message' => 'Penilaian ini tidak dapat dihapus karena sudah disetujui.',
-                    ],
-                    422,
-                );
-            }
-
-            // Delete criteria scores
-            $assessment->criteriaScores()->delete();
-
-            // Delete evidence documents
-            foreach ($assessment->evidenceDocuments as $document) {
-                $this->deleteEvidenceDocument($document);
-            }
-
-            // Delete the assessment
+            $assessment->assessmentCriteria()->delete();
             $assessment->delete();
 
-            // Log the activity
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $performanceData?->instansi_id ?? $user->instansi_id,
                 'action' => 'DELETE',
                 'module' => 'SAKIP',
                 'description' => "Menghapus penilaian untuk indikator: {$indicatorName}",
@@ -815,21 +857,25 @@ class AssessmentController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Penilaian berhasil dihapus.',
-            ]);
-        } catch (\Exception $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penilaian berhasil dihapus.',
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.assessments.index')
+                ->with('success', 'Penilaian berhasil dihapus.');
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Delete assessment error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat menghapus penilaian.',
-                ],
-                500,
-            );
+            $errorMessage = 'Terjadi kesalahan saat menghapus penilaian.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->route('sakip.assessments.show', $assessment)->with('error', $errorMessage);
         }
     }
 
@@ -985,91 +1031,5 @@ class AssessmentController extends Controller
             ->orderByDesc('created_at')
             ->limit(10)
             ->get();
-    }
-
-    /**
-     * Get available assessment periods
-     */
-    private function getAvailableAssessmentPeriods(
-        PerformanceIndicator $indicator,
-    ) {
-        $currentYear = Carbon::now()->year;
-        $periods = [];
-
-        switch ($indicator->frequency) {
-            case 'monthly':
-                for ($month = 1; $month <= 12; $month++) {
-                    $periods[] = Carbon::create($currentYear, $month, 1);
-                }
-                break;
-            case 'quarterly':
-                foreach ([1, 4, 7, 10] as $month) {
-                    $periods[] = Carbon::create($currentYear, $month, 1);
-                }
-                break;
-            case 'semester':
-                foreach ([1, 7] as $month) {
-                    $periods[] = Carbon::create($currentYear, $month, 1);
-                }
-                break;
-            case 'annual':
-                $periods[] = Carbon::create($currentYear, 1, 1);
-                break;
-        }
-
-        return $periods;
-    }
-
-    /**
-     * Delete evidence document
-     */
-    private function deleteEvidenceDocument($document)
-    {
-        try {
-            // Validate and sanitize file path to prevent path traversal attacks
-            $filePath = $document->file_path;
-
-            // Remove any path traversal attempts
-            $filePath = str_replace(['../', '..\\', './'], '', $filePath);
-
-            // Ensure the file path doesn't start with a slash (absolute path)
-            $filePath = ltrim($filePath, '/\\');
-
-            // Construct the full path
-            $fullPath = storage_path('app/public/'.$filePath);
-
-            // Verify the resolved path is still within the storage directory
-            $storagePath = realpath(storage_path('app/public'));
-            $resolvedPath = realpath(dirname($fullPath));
-
-            if (
-                $resolvedPath === false ||
-                strpos($resolvedPath, $storagePath) !== 0
-            ) {
-                Log::warning(
-                    'Attempted path traversal detected: '.
-                        $document->file_path,
-                );
-                throw new \Exception('Invalid file path detected.');
-            }
-
-            // Delete physical file if it exists
-            if (file_exists($fullPath) && is_file($fullPath)) {
-                if (! unlink($fullPath)) {
-                    throw new \Exception('Failed to delete file: '.$filePath);
-                }
-            }
-
-            // Delete database record
-            $document->delete();
-
-            return true;
-        } catch (\Exception $e) {
-            Log::error('Delete evidence document error: '.$e->getMessage(), [
-                'document_id' => $document->id ?? null,
-                'file_path' => $document->file_path ?? null,
-            ]);
-            throw $e;
-        }
     }
 }

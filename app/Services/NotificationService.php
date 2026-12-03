@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Assessment;
 use App\Models\Notification;
 use App\Models\Report;
+use App\Models\Scopes\InstansiScope;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -23,6 +24,10 @@ class NotificationService
     public function sendNotification($userId, $type, $title, $message, $data = null)
     {
         try {
+            if (! $userId || ! class_exists(Notification::class)) {
+                return null;
+            }
+
             $notification = Notification::create([
                 'user_id' => $userId,
                 'type' => $type,
@@ -40,8 +45,7 @@ class NotificationService
             }
 
             return $notification;
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to send notification: '.$e->getMessage());
 
             return null;
@@ -58,7 +62,7 @@ class NotificationService
                 $message->to($user->email)
                     ->subject($notification->title);
             });
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to send email notification: '.$e->getMessage());
         }
     }
@@ -69,31 +73,53 @@ class NotificationService
     public function notifyAssessmentSubmission($assessment)
     {
         try {
-            // Notify assessor
-            $this->sendNotification(
-                $assessment->assessor_id,
-                'assessment_submitted',
-                'Penilaian Dikirim',
-                "Penilaian untuk indikator {$assessment->indicator->name} telah berhasil dikirim.",
-                ['assessment_id' => $assessment->id]
-            );
+            $assessment->loadMissing([
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with(['indicator' => fn ($indQ) => $indQ->withoutGlobalScope(InstansiScope::class)]),
+            ]);
+            $indicatorName = $assessment->performanceData?->indicator?->name ?? 'Indikator Kinerja';
+            $instansiId = $assessment->performanceData?->instansi_id;
 
-            // Notify approvers
-            $approvers = User::whereHas('roles', function ($query) {
-                $query->whereIn('name', ['admin', 'superadmin']);
-            })->where('instansi_id', $assessment->instansi_id)->get();
-
-            foreach ($approvers as $approver) {
+            if ($assessment->assessed_by) {
                 $this->sendNotification(
-                    $approver->id,
+                    $assessment->assessed_by,
                     'assessment_submitted',
-                    'Penilaian Baru Menunggu Persetujuan',
-                    "Penilaian baru untuk indikator {$assessment->indicator->name} menunggu persetujuan Anda.",
+                    'Penilaian Dikirim',
+                    "Penilaian untuk indikator {$indicatorName} telah berhasil dikirim.",
                     ['assessment_id' => $assessment->id]
                 );
             }
 
-        } catch (\Exception $e) {
+            // Notify same-instansi Auditor/Executive approvers and Super Admin only.
+            $approversQuery = User::query()->where(function ($query) use ($instansiId) {
+                $query->whereHas('roles', function ($roleQuery) {
+                    $roleQuery->where('name', 'Super Admin');
+                });
+
+                if ($instansiId !== null) {
+                    $query->orWhere(function ($agencyQuery) use ($instansiId) {
+                        $agencyQuery->where('instansi_id', $instansiId)
+                            ->whereHas('roles', function ($roleQuery) {
+                                $roleQuery->whereIn('name', ['Auditor', 'Executive']);
+                            });
+                    });
+                }
+            });
+
+            foreach ($approversQuery->get() as $approver) {
+                if ($approver->id === $assessment->assessed_by) {
+                    continue;
+                }
+
+                $this->sendNotification(
+                    $approver->id,
+                    'assessment_submitted',
+                    'Penilaian Baru Menunggu Review',
+                    "Penilaian baru untuk indikator {$indicatorName} menunggu review Anda.",
+                    ['assessment_id' => $assessment->id]
+                );
+            }
+        } catch (\Throwable $e) {
             Log::error('Failed to notify assessment submission: '.$e->getMessage());
         }
     }
@@ -104,24 +130,33 @@ class NotificationService
     public function notifyAssessmentReview($assessment, $decision, $notes = null)
     {
         try {
-            $status = $decision === 'approved' ? 'Disetujui' : 'Ditolak';
-            $message = "Penilaian untuk indikator {$assessment->indicator->name} telah {$status}.";
+            $assessment->loadMissing([
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with(['indicator' => fn ($indQ) => $indQ->withoutGlobalScope(InstansiScope::class)]),
+            ]);
+            $indicatorName = $assessment->performanceData?->indicator?->name ?? 'Indikator Kinerja';
+            $status = match ($decision) {
+                'approved' => 'Disetujui',
+                'needs_revision' => 'Perlu Revisi',
+                default => 'Ditolak',
+            };
+            $message = "Penilaian untuk indikator {$indicatorName}: {$status}.";
 
             if ($notes) {
                 $message .= " Catatan: {$notes}";
             }
 
-            // Notify assessor
-            $this->sendNotification(
-                $assessment->assessor_id,
-                'assessment_reviewed',
-                "Penilaian {$status}",
-                $message,
-                ['assessment_id' => $assessment->id, 'decision' => $decision]
-            );
+            if ($assessment->assessed_by) {
+                $this->sendNotification(
+                    $assessment->assessed_by,
+                    'assessment_reviewed',
+                    "Penilaian {$status}",
+                    $message,
+                    ['assessment_id' => $assessment->id, 'decision' => $decision]
+                );
+            }
 
-            // Notify creator if different from assessor
-            if ($assessment->created_by && $assessment->created_by !== $assessment->assessor_id) {
+            if ($assessment->created_by && $assessment->created_by !== $assessment->assessed_by) {
                 $this->sendNotification(
                     $assessment->created_by,
                     'assessment_reviewed',
@@ -130,8 +165,7 @@ class NotificationService
                     ['assessment_id' => $assessment->id, 'decision' => $decision]
                 );
             }
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Failed to notify assessment review: '.$e->getMessage());
         }
     }

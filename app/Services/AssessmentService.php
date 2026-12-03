@@ -506,6 +506,75 @@ class AssessmentService
     }
 
     /**
+     * Calculate weighted scoring breakdown for an assessment.
+     *
+     * @return array{
+     *     criteria_count: int,
+     *     total_weight: float,
+     *     weighted_score: ?float,
+     *     overall_score: float,
+     *     grade: ?string,
+     *     performance_level: ?string,
+     *     criteria_breakdown: array<int, array<string, mixed>>
+     * }
+     */
+    public function calculateDetailedScoring(Assessment $assessment): array
+    {
+        $assessment->loadMissing('assessmentCriteria');
+        $criteria = $assessment->assessmentCriteria;
+        $totalWeight = 0.0;
+        $weightedSum = 0.0;
+
+        $breakdown = $criteria->map(function (AssessmentCriterion $criterion) use (&$weightedSum, &$totalWeight) {
+            $score = (float) $criterion->score;
+            $weight = (float) ($criterion->weight ?? 1.0);
+            $weightedSum += $score * $weight;
+            $totalWeight += $weight;
+
+            return [
+                'id' => $criterion->id,
+                'criteria_name' => $criterion->criteria_name,
+                'score' => round($score, 2),
+                'weight' => round($weight, 2),
+                'weighted_score' => round($score * $weight, 2),
+                'grade' => $criterion->grade,
+                'justification' => $criterion->justification,
+            ];
+        })->values()->all();
+
+        $weightedScore = $totalWeight > 0 ? round($weightedSum / $totalWeight, 2) : null;
+        $overallScore = $assessment->overall_score !== null
+            ? round((float) $assessment->overall_score, 2)
+            : ($weightedScore ?? 0.0);
+
+        return [
+            'criteria_count' => count($breakdown),
+            'total_weight' => round($totalWeight, 2),
+            'weighted_score' => $weightedScore,
+            'overall_score' => $overallScore,
+            'grade' => $assessment->grade,
+            'performance_level' => $assessment->performance_level,
+            'criteria_breakdown' => $breakdown,
+        ];
+    }
+
+    /**
+     * Only pending (draft or returned for revision) assessments can be edited.
+     */
+    public function canEditAssessment(Assessment $assessment): bool
+    {
+        return $assessment->status === 'pending';
+    }
+
+    /**
+     * Approved assessments are immutable and cannot be deleted.
+     */
+    public function canDeleteAssessment(Assessment $assessment): bool
+    {
+        return $assessment->status !== 'approved';
+    }
+
+    /**
      * Clear assessment cache
      */
     protected function clearAssessmentCache($instansiId): void

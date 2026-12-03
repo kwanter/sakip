@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Assessment;
 use App\Models\AssessmentCriterion;
 use App\Models\AuditLog;
+use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
@@ -440,5 +441,424 @@ class AssessmentWorkflowTest extends TestCase
         // Data Collector is denied
         $collectorResp = $this->actingAs($this->collectorA)->get(route('sakip.assessments.index'));
         $collectorResp->assertForbidden();
+    }
+
+    #[Test]
+    public function test_show_renders_assessment_details_criteria_and_workflow_actions(): void
+    {
+        $dataA = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-10')->create([
+            'performance_indicator_id' => $this->indicatorA1->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+
+        $evidence = new EvidenceDocument([
+            'performance_data_id' => $dataA->id,
+            'file_name' => 'bukti-capaian.pdf',
+            'file_path' => 'evidence/bukti-capaian.pdf',
+            'file_type' => 'application/pdf',
+            'file_size' => 1024,
+        ]);
+        $evidence->uploaded_by = $this->collectorA->id;
+        $evidence->save();
+
+        $assessment = new Assessment([
+            'performance_data_id' => $dataA->id,
+            'overall_score' => 86.50,
+            'comments' => 'Capaian kinerja sangat memadai.',
+            'recommendations' => 'Lanjutkan pemantauan berkala.',
+            'status' => 'pending',
+            'assessed_at' => now(),
+            'metadata' => [
+                'assessment_type' => 'quarterly',
+                'priority' => 'high',
+                'strengths' => 'Dokumen bukti lengkap.',
+                'weaknesses' => 'Catatan lapangan kurang rinci.',
+            ],
+        ]);
+        $assessment->assessed_by = $this->assessorA->id;
+        $assessment->created_by = $this->assessorA->id;
+        $assessment->updated_by = $this->assessorA->id;
+        $assessment->save();
+
+        $assessment->assessmentCriteria()->create([
+            'criteria_name' => 'Ketepatan Capaian',
+            'score' => 88,
+            'weight' => 2,
+            'justification' => 'Sesuai target.',
+            'created_by' => $this->assessorA->id,
+            'updated_by' => $this->assessorA->id,
+        ]);
+        $assessment->assessmentCriteria()->create([
+            'criteria_name' => 'Kelengkapan Bukti',
+            'score' => 83.5,
+            'weight' => 1,
+            'justification' => 'Dokumen PDF lengkap.',
+            'created_by' => $this->assessorA->id,
+            'updated_by' => $this->assessorA->id,
+        ]);
+
+        $response = $this->actingAs($this->assessorA)->get(route('sakip.assessments.show', $assessment));
+
+        $response->assertOk();
+        $response->assertSee('86.5');
+        $response->assertSee('Ketepatan Capaian');
+        $response->assertSee('Kelengkapan Bukti');
+        $response->assertSee('Capaian kinerja sangat memadai.');
+        $response->assertSee('Lanjutkan pemantauan berkala.');
+        $response->assertSee('Dokumen bukti lengkap.');
+        $response->assertSee('Catatan lapangan kurang rinci.');
+        $response->assertSee(route('sakip.assessments.edit', $assessment));
+        $response->assertSee(route('sakip.assessments.submit', $assessment));
+        $response->assertSee(route('sakip.evidence.download', $evidence));
+    }
+
+    #[Test]
+    public function test_edit_and_update_modify_pending_assessment_and_criteria_and_allow_clearing_optional_fields(): void
+    {
+        $dataA = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-10')->create([
+            'performance_indicator_id' => $this->indicatorA1->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+
+        $assessment = new Assessment([
+            'performance_data_id' => $dataA->id,
+            'overall_score' => 80.00,
+            'comments' => 'Komentar awal',
+            'recommendations' => 'Rekomendasi awal',
+            'status' => 'pending',
+            'assessed_at' => now(),
+            'metadata' => [
+                'assessment_type' => 'monthly',
+                'priority' => 'low',
+                'strengths' => 'Kekuatan awal',
+                'weaknesses' => 'Kelemahan awal yang harus bisa dihapus',
+            ],
+        ]);
+        $assessment->assessed_by = $this->assessorA->id;
+        $assessment->created_by = $this->assessorA->id;
+        $assessment->updated_by = $this->assessorA->id;
+        $assessment->save();
+
+        $keepCriterion = $assessment->assessmentCriteria()->create([
+            'criteria_name' => 'Kriteria Dipertahankan',
+            'score' => 80,
+            'weight' => 1,
+            'justification' => 'Awal',
+            'created_by' => $this->assessorA->id,
+            'updated_by' => $this->assessorA->id,
+        ]);
+        $dropCriterion = $assessment->assessmentCriteria()->create([
+            'criteria_name' => 'Kriteria Dihapus',
+            'score' => 70,
+            'weight' => 1,
+            'justification' => 'Akan dihapus',
+            'created_by' => $this->assessorA->id,
+            'updated_by' => $this->assessorA->id,
+        ]);
+
+        $editResp = $this->actingAs($this->assessorA)->get(route('sakip.assessments.edit', $assessment));
+        $editResp->assertOk();
+        $editResp->assertSee('Kriteria Dipertahankan');
+        $editResp->assertSee('Kelemahan awal yang harus bisa dihapus');
+
+        $updateResp = $this->actingAs($this->assessorA)->put(route('sakip.assessments.update', $assessment), [
+            'assessment_type' => 'semester',
+            'priority' => 'high',
+            'overall_score' => '91.00',
+            'comments' => 'Komentar diperbarui',
+            'recommendations' => '',
+            'strengths' => 'Kekuatan baru',
+            'weaknesses' => '',
+            'criteria' => [
+                [
+                    'id' => $keepCriterion->id,
+                    'criteria_name' => 'Kriteria Dipertahankan Revisi',
+                    'score' => 92,
+                    'weight' => 2,
+                    'justification' => 'Diperbarui',
+                ],
+                [
+                    'criteria_name' => 'Kriteria Tambahan',
+                    'score' => 89,
+                    'weight' => 1,
+                    'justification' => 'Baru ditambahkan',
+                ],
+            ],
+        ]);
+
+        $updateResp->assertRedirect(route('sakip.assessments.show', $assessment));
+        $updateResp->assertSessionHas('success');
+
+        $assessment->refresh();
+        $this->assertSame('91.00', (string) $assessment->overall_score);
+        $this->assertSame('Komentar diperbarui', $assessment->comments);
+        $this->assertNull($assessment->recommendations);
+        $this->assertSame('semester', $assessment->metadata['assessment_type'] ?? null);
+        $this->assertSame('high', $assessment->metadata['priority'] ?? null);
+        $this->assertArrayNotHasKey('weaknesses', $assessment->metadata ?? []);
+
+        $this->assertSoftDeleted('assessment_criteria', ['id' => $dropCriterion->id]);
+        $activeCriteria = AssessmentCriterion::where('assessment_id', $assessment->id)->orderBy('criteria_name')->get();
+        $this->assertCount(2, $activeCriteria);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->assessorA->id,
+            'instansi_id' => $this->instansiA->id,
+            'action' => 'UPDATE',
+            'module' => 'SAKIP',
+        ]);
+
+        // JSON update succeeds while pending, and fails when in_review
+        $jsonOk = $this->actingAs($this->assessorA)->putJson(route('sakip.assessments.update', $assessment), [
+            'overall_score' => 93,
+            'comments' => 'JSON update',
+        ]);
+        $jsonOk->assertOk()->assertJson(['success' => true]);
+
+        $assessment->status = 'in_review';
+        $assessment->save();
+
+        $this->actingAs($this->assessorA)->get(route('sakip.assessments.edit', $assessment))->assertForbidden();
+        $this->actingAs($this->assessorA)->putJson(route('sakip.assessments.update', $assessment), [
+            'overall_score' => 50,
+        ])->assertForbidden();
+        $this->actingAs($this->superAdmin)->putJson(route('sakip.assessments.update', $assessment), [
+            'overall_score' => 50,
+        ])->assertStatus(422);
+    }
+
+    #[Test]
+    public function test_submit_for_review_and_review_approve_needs_revision_and_reject_transitions(): void
+    {
+        $dataA = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-11')->create([
+            'performance_indicator_id' => $this->indicatorA1->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+
+        $assessment = new Assessment([
+            'performance_data_id' => $dataA->id,
+            'overall_score' => 84.00,
+            'comments' => 'Siap kirim review.',
+            'status' => 'pending',
+            'assessed_at' => now(),
+        ]);
+        $assessment->assessed_by = $this->assessorA->id;
+        $assessment->created_by = $this->assessorA->id;
+        $assessment->updated_by = $this->assessorA->id;
+        $assessment->save();
+
+        // 1) Assessor submits HTML form -> pending to in_review
+        $submitResp = $this->actingAs($this->assessorA)->post(route('sakip.assessments.submit', $assessment));
+        $submitResp->assertRedirect(route('sakip.assessments.show', $assessment));
+        $submitResp->assertSessionHas('success');
+
+        $assessment->refresh();
+        $this->assertSame('in_review', $assessment->status);
+        $this->assertSame($this->assessorA->id, $assessment->metadata['submission']['by'] ?? null);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->assessorA->id,
+            'instansi_id' => $this->instansiA->id,
+            'action' => 'SUBMIT_FOR_REVIEW',
+        ]);
+
+        // Duplicate submit in in_review is rejected even for Super Admin
+        $this->actingAs($this->superAdmin)->postJson(route('sakip.assessments.submit', $assessment))->assertStatus(422);
+
+        // 2) Auditor sees inline review form and requests revision -> in_review to pending
+        $auditorShow = $this->actingAs($this->auditorA)->get(route('sakip.assessments.show', $assessment));
+        $auditorShow->assertOk();
+        $auditorShow->assertSee(route('sakip.assessments.review', $assessment));
+
+        $revisionResp = $this->actingAs($this->auditorA)->post(route('sakip.assessments.review', $assessment), [
+            'review_decision' => 'needs_revision',
+            'review_comments' => 'Lengkapi justifikasi kriteria.',
+        ]);
+        $revisionResp->assertRedirect(route('sakip.assessments.show', $assessment));
+
+        $assessment->refresh();
+        $this->assertSame('pending', $assessment->status);
+        $this->assertNull($assessment->approved_at);
+        $this->assertSame('needs_revision', $assessment->metadata['review']['decision'] ?? null);
+        $this->assertCount(1, $assessment->metadata['review_history'] ?? []);
+
+        // 3) Assessor can edit & resubmit via JSON
+        $this->actingAs($this->assessorA)->get(route('sakip.assessments.edit', $assessment))->assertOk();
+        $resubmitJson = $this->actingAs($this->assessorA)->postJson(route('sakip.assessments.submit', $assessment));
+        $resubmitJson->assertOk()->assertJson([
+            'success' => true,
+            'data' => ['status' => 'in_review'],
+        ]);
+
+        // 4) Auditor approves with updated score -> in_review to approved
+        $approveResp = $this->actingAs($this->auditorA)->post(route('sakip.assessments.review', $assessment), [
+            'review_decision' => 'approved',
+            'review_score' => '92.50',
+            'review_comments' => 'Disetujui sesuai bukti dukung.',
+        ]);
+        $approveResp->assertRedirect(route('sakip.assessments.show', $assessment));
+
+        $assessment->refresh();
+        $this->assertSame('approved', $assessment->status);
+        $this->assertNotNull($assessment->approved_at);
+        $this->assertSame('92.50', (string) $assessment->overall_score);
+        $this->assertSame('approved', $assessment->metadata['review']['decision'] ?? null);
+        $this->assertCount(2, $assessment->metadata['review_history'] ?? []);
+
+        $approvedShow = $this->actingAs($this->assessorA)->get(route('sakip.assessments.show', $assessment));
+        $approvedShow->assertOk();
+        $approvedShow->assertSee('Disetujui');
+
+        // 5) Separate in_review assessment rejected by Auditor -> completed + metadata decision rejected
+        $dataA2 = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-12')->create([
+            'performance_indicator_id' => $this->indicatorA2->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+        $rejectedTarget = new Assessment([
+            'performance_data_id' => $dataA2->id,
+            'overall_score' => 55.00,
+            'status' => 'in_review',
+            'assessed_at' => now(),
+        ]);
+        $rejectedTarget->assessed_by = $this->assessorA->id;
+        $rejectedTarget->created_by = $this->assessorA->id;
+        $rejectedTarget->updated_by = $this->assessorA->id;
+        $rejectedTarget->save();
+
+        $rejectJson = $this->actingAs($this->auditorA)->postJson(route('sakip.assessments.review', $rejectedTarget), [
+            'review_decision' => 'rejected',
+            'review_comments' => 'Data dukung tidak valid.',
+        ]);
+        $rejectJson->assertOk()->assertJson([
+            'success' => true,
+            'data' => [
+                'status' => 'completed',
+                'decision' => 'rejected',
+            ],
+        ]);
+
+        $rejectedTarget->refresh();
+        $this->assertSame('completed', $rejectedTarget->status);
+        $this->assertNull($rejectedTarget->approved_at);
+        $this->assertSame('rejected', $rejectedTarget->metadata['review']['decision'] ?? null);
+        $this->actingAs($this->assessorA)->get(route('sakip.assessments.show', $rejectedTarget))->assertSee('Ditolak');
+    }
+
+    #[Test]
+    public function test_destroy_soft_deletes_non_approved_assessment_without_deleting_performance_data_evidence_and_blocks_approved(): void
+    {
+        $dataA = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-10')->create([
+            'performance_indicator_id' => $this->indicatorA1->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+        $evidence = new EvidenceDocument([
+            'performance_data_id' => $dataA->id,
+            'file_name' => 'bukti-tetap-ada.pdf',
+            'file_path' => 'evidence/bukti-tetap-ada.pdf',
+            'file_type' => 'application/pdf',
+            'file_size' => 512,
+        ]);
+        $evidence->uploaded_by = $this->collectorA->id;
+        $evidence->save();
+
+        $pendingAssessment = new Assessment([
+            'performance_data_id' => $dataA->id,
+            'overall_score' => 78.00,
+            'status' => 'pending',
+        ]);
+        $pendingAssessment->assessed_by = $this->assessorA->id;
+        $pendingAssessment->created_by = $this->assessorA->id;
+        $pendingAssessment->updated_by = $this->assessorA->id;
+        $pendingAssessment->save();
+
+        $criterion = $pendingAssessment->assessmentCriteria()->create([
+            'criteria_name' => 'Kriteria Sementara',
+            'score' => 78,
+            'weight' => 1,
+            'created_by' => $this->assessorA->id,
+            'updated_by' => $this->assessorA->id,
+        ]);
+
+        $deleteResp = $this->actingAs($this->executiveA)->delete(route('sakip.assessments.destroy', $pendingAssessment));
+        $deleteResp->assertRedirect(route('sakip.assessments.index'));
+        $deleteResp->assertSessionHas('success');
+
+        $this->assertSoftDeleted('assessments', ['id' => $pendingAssessment->id]);
+        $this->assertSoftDeleted('assessment_criteria', ['id' => $criterion->id]);
+        $this->assertNotSoftDeleted('performance_data', ['id' => $dataA->id]);
+        $this->assertNotSoftDeleted('evidence_documents', ['id' => $evidence->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->executiveA->id,
+            'instansi_id' => $this->instansiA->id,
+            'action' => 'DELETE',
+        ]);
+
+        // Approved assessment cannot be deleted
+        $dataApproved = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-11')->create([
+            'performance_indicator_id' => $this->indicatorA2->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+        $approvedAssessment = new Assessment([
+            'performance_data_id' => $dataApproved->id,
+            'overall_score' => 95.00,
+            'status' => 'approved',
+            'approved_at' => now(),
+        ]);
+        $approvedAssessment->assessed_by = $this->assessorA->id;
+        $approvedAssessment->created_by = $this->assessorA->id;
+        $approvedAssessment->updated_by = $this->assessorA->id;
+        $approvedAssessment->save();
+
+        $this->actingAs($this->executiveA)->deleteJson(route('sakip.assessments.destroy', $approvedAssessment))->assertForbidden();
+        $this->actingAs($this->superAdmin)->deleteJson(route('sakip.assessments.destroy', $approvedAssessment))->assertStatus(422);
+        $this->assertNotSoftDeleted('assessments', ['id' => $approvedAssessment->id]);
+    }
+
+    #[Test]
+    public function test_cross_tenant_assessment_show_edit_update_submit_review_and_delete_are_denied(): void
+    {
+        $dataA = PerformanceData::factory()->validated()->forInstansi($this->instansiA->id)->forPeriod('2026-10')->create([
+            'performance_indicator_id' => $this->indicatorA1->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+        $assessmentA = new Assessment([
+            'performance_data_id' => $dataA->id,
+            'overall_score' => 88.00,
+            'status' => 'pending',
+        ]);
+        $assessmentA->assessed_by = $this->assessorA->id;
+        $assessmentA->created_by = $this->assessorA->id;
+        $assessmentA->updated_by = $this->assessorA->id;
+        $assessmentA->save();
+
+        $auditorRole = Role::where('name', 'Auditor')->firstOrFail();
+        $executiveRole = Role::where('name', 'Executive')->firstOrFail();
+
+        $auditorB = User::factory()->create(['email_verified_at' => now(), 'instansi_id' => $this->instansiB->id]);
+        $auditorB->assignRole($auditorRole);
+        $auditorB->givePermissionTo(['view-assessments', 'view-assessment-reports', 'review-all-system-data']);
+
+        $executiveB = User::factory()->create(['email_verified_at' => now(), 'instansi_id' => $this->instansiB->id]);
+        $executiveB->assignRole($executiveRole);
+        $executiveB->givePermissionTo(['view-assessments', 'view-assessment-reports', 'manage-high-level-settings']);
+
+        $this->actingAs($this->assessorB)->get(route('sakip.assessments.show', $assessmentA))->assertForbidden();
+        $this->actingAs($this->assessorB)->get(route('sakip.assessments.edit', $assessmentA))->assertForbidden();
+        $this->actingAs($this->assessorB)->putJson(route('sakip.assessments.update', $assessmentA), ['overall_score' => 40])->assertForbidden();
+        $this->actingAs($this->assessorB)->postJson(route('sakip.assessments.submit', $assessmentA))->assertForbidden();
+
+        $assessmentA->status = 'in_review';
+        $assessmentA->save();
+
+        $this->actingAs($auditorB)->postJson(route('sakip.assessments.review', $assessmentA), [
+            'review_decision' => 'approved',
+            'review_comments' => 'Luar tenant',
+        ])->assertForbidden();
+        $this->actingAs($executiveB)->deleteJson(route('sakip.assessments.destroy', $assessmentA))->assertForbidden();
     }
 }
