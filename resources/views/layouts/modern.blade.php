@@ -352,37 +352,10 @@
         // ============================
         function initSidebar() {
             const sidebar = document.getElementById('sidebar');
-            const mainContent = document.getElementById('mainContent');
-            const sidebarCollapseBtn = document.getElementById('sidebarCollapseBtn');
             const mobileMenuBtn = document.getElementById('mobileMenuBtn');
             const sidebarOverlay = document.getElementById('sidebarOverlay');
 
-            // Desktop collapse
-            if (sidebarCollapseBtn) {
-                sidebarCollapseBtn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    sidebar.classList.toggle('collapsed');
-                    mainContent.classList.toggle('expanded');
-
-                    const icon = sidebarCollapseBtn.querySelector('i');
-                    const text = sidebarCollapseBtn.querySelector('.btn-text');
-
-                    if (sidebar.classList.contains('collapsed')) {
-                        if (icon) {
-                            icon.classList.remove('fa-chevron-left');
-                            icon.classList.add('fa-chevron-right');
-                        }
-                        if (text) text.textContent = 'Kembangkan';
-                    } else {
-                        if (icon) {
-                            icon.classList.remove('fa-chevron-right');
-                            icon.classList.add('fa-chevron-left');
-                        }
-                        if (text) text.textContent = 'Ciutkan';
-                    }
-                });
-            }
-
+            // Desktop collapse is handled exclusively by public/js/custom-scripts.js
             // Mobile menu
             if (mobileMenuBtn) {
                 mobileMenuBtn.addEventListener('click', function() {
