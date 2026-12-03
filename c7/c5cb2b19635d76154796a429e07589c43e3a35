@@ -1,0 +1,18 @@
+resources/views/sakip/data-collection/create.blade.php
+  h_00672522f4dbdd 589
+resources/views/sakip/data-collection/edit.blade.php
+  h_00672522f4dbdd 370
+tests/Feature/DataCollectionCreateSubmitContractTest.php
+  h_00672522f4dbdd 1-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c7c5cb2b19635d76154796a429e07589c43e3a35",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
