@@ -230,6 +230,20 @@
                             @enderror
                         </div>
 
+                        <!-- Bobot/Weight -->
+                        <div class="form-group mb-3">
+                            <label for="weight" class="form-label fw-bold">
+                                Bobot (%) <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control @error('weight') is-invalid @enderror"
+                                   id="weight" name="weight" value="{{ old('weight', $indicator->weight ?? 0) }}"
+                                   min="0" max="100" step="0.01" required>
+                            @error('weight')
+                                <div class="form-error">{{ $message }}</div>
+                            @enderror
+                            <small class="form-text text-muted">Persentase bobot dalam penilaian (0-100)</small>
+                        </div>
+
                         <!-- Mandatory -->
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" id="is_mandatory" name="is_mandatory"
@@ -259,8 +273,13 @@
                                         Sasaran Strategis
                                     </label>
                                     <select class="form-select @error('sasaran_strategis_id') is-invalid @enderror"
-                                            id="sasaran_strategis_id" name="sasaran_strategis_id" data-onchange="loadProgram">
+                                            id="sasaran_strategis_id" name="sasaran_strategis_id">
                                         <option value="">-- Pilih Sasaran Strategis --</option>
+                                        @foreach($sasaranStrategis as $ss)
+                                            <option value="{{ $ss->id }}" {{ old('sasaran_strategis_id', $indicator->sasaran_strategis_id) == $ss->id ? 'selected' : '' }}>
+                                                {{ $ss->nama_strategis }}
+                                            </option>
+                                        @endforeach
                                     </select>
                                     @error('sasaran_strategis_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -275,8 +294,13 @@
                                         Program Terkait
                                     </label>
                                     <select class="form-select @error('program_id') is-invalid @enderror"
-                                            id="program_id" name="program_id" data-onchange="loadKegiatan">
+                                            id="program_id" name="program_id">
                                         <option value="">-- Pilih Program --</option>
+                                        @foreach($programs as $prog)
+                                            <option value="{{ $prog->id }}" {{ old('program_id', $indicator->program_id) == $prog->id ? 'selected' : '' }}>
+                                                {{ $prog->nama_program }}
+                                            </option>
+                                        @endforeach
                                     </select>
                                     @error('program_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -293,6 +317,11 @@
                                     <select class="form-select @error('kegiatan_id') is-invalid @enderror"
                                             id="kegiatan_id" name="kegiatan_id">
                                         <option value="">-- Pilih Kegiatan --</option>
+                                        @foreach($kegiatans as $keg)
+                                            <option value="{{ $keg->id }}" {{ old('kegiatan_id', $indicator->kegiatan_id) == $keg->id ? 'selected' : '' }}>
+                                                {{ $keg->nama_kegiatan }}
+                                            </option>
+                                        @endforeach
                                     </select>
                                     @error('kegiatan_id')
                                         <div class="form-error">{{ $message }}</div>
@@ -405,14 +434,21 @@ document.getElementById('sasaran_strategis_id').addEventListener('change', funct
     loadProgram(this.value);
 });
 
+// Load Kegiatan ketika Program berubah
+document.getElementById('program_id').addEventListener('change', function() {
+    loadKegiatan(this.value);
+});
+
 // Load Sasaran Strategis
 function loadSasaranStrategis(instansiId) {
     const select = document.getElementById('sasaran_strategis_id');
     const programSelect = document.getElementById('program_id');
+    const kegiatanSelect = document.getElementById('kegiatan_id');
 
     // Reset
     select.innerHTML = '<option value="">-- Pilih Sasaran Strategis --</option>';
     programSelect.innerHTML = '<option value="">-- Pilih Program --</option>';
+    kegiatanSelect.innerHTML = '<option value="">-- Pilih Kegiatan --</option>';
 
     if (!instansiId) return;
 
@@ -480,39 +516,6 @@ function loadKegiatan(programId) {
             console.error('Error loading kegiatan:', error);
         });
 }
-
-// Initialize with current values
-window.addEventListener('DOMContentLoaded', function() {
-    const instansiId = document.getElementById('instansi_id').value;
-    const sasaranId = '{{ $indicator->sasaran_strategis_id }}';
-    const programId = '{{ $indicator->program_id }}';
-    const kegiatanId = '{{ $indicator->kegiatan_id }}';
-
-    if (instansiId) {
-        loadSasaranStrategis(instansiId);
-
-        // Set current values after loading
-        setTimeout(() => {
-            if (sasaranId) {
-                document.getElementById('sasaran_strategis_id').value = sasaranId;
-                loadProgram(sasaranId);
-
-                setTimeout(() => {
-                    if (programId) {
-                        document.getElementById('program_id').value = programId;
-                        loadKegiatan(programId);
-
-                        setTimeout(() => {
-                            if (kegiatanId) {
-                                document.getElementById('kegiatan_id').value = kegiatanId;
-                            }
-                        }, 500);
-                    }
-                }, 500);
-            }
-        }, 500);
-    }
-});
 </script>
 
 @endsection

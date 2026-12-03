@@ -240,4 +240,116 @@ class IndicatorWebFormFlowTest extends TestCase
 
         $this->assertStringNotContainsString('KEGIATAN ASING RAHASIA', $html);
     }
+
+    #[Test]
+    public function edit_form_renders_weight_and_server_populated_cascade_options(): void
+    {
+        $indicator = PerformanceIndicator::factory()->create([
+            'instansi_id' => $this->instansi->id,
+            'sasaran_strategis_id' => $this->sasaran->id,
+            'program_id' => $this->program->id,
+            'kegiatan_id' => $this->kegiatan->id,
+            'weight' => 25,
+            'category' => 'output',
+            'collection_method' => 'manual',
+            'frequency' => 'monthly',
+        ]);
+
+        $html = $this->actingAs($this->user)
+            ->get(route('sakip.indicators.edit', $indicator))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(25.0, (float) $this->fieldValue($html, '//input[@name="weight"]'));
+        $this->assertSame($this->sasaran->id, $this->selectedOption($html, '//*[@id="sasaran_strategis_id"]'));
+        $this->assertSame($this->program->id, $this->selectedOption($html, '//*[@id="program_id"]'));
+        $this->assertSame($this->kegiatan->id, $this->selectedOption($html, '//*[@id="kegiatan_id"]'));
+        $this->assertStringNotContainsString('setTimeout(() =>', $html);
+        $this->assertStringNotContainsString('loadProgram(sasaranId)', $html);
+    }
+
+    #[Test]
+    public function submitting_edit_form_persists_weight_and_cascade_links(): void
+    {
+        $indicator = PerformanceIndicator::factory()->create([
+            'instansi_id' => $this->instansi->id,
+            'category' => 'output',
+            'collection_method' => 'manual',
+            'frequency' => 'monthly',
+            'weight' => 25,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put(route('sakip.indicators.update', $indicator), [
+                'instansi_id' => $this->instansi->id,
+                'code' => $indicator->code,
+                'name' => 'Indikator Lengkap Diperbarui',
+                'measurement_unit' => 'Persen',
+                'measurement_type' => 'percentage',
+                'data_source' => 'Internal',
+                'collection_method' => 'manual',
+                'frequency' => 'monthly',
+                'category' => 'output',
+                'weight' => 35,
+                'sasaran_strategis_id' => $this->sasaran->id,
+                'program_id' => $this->program->id,
+                'kegiatan_id' => $this->kegiatan->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('sakip.indicators.show', $indicator));
+
+        $fresh = $indicator->fresh();
+        $this->assertSame(35.0, (float) $fresh->weight);
+        $this->assertSame($this->sasaran->id, $fresh->sasaran_strategis_id);
+        $this->assertSame($this->program->id, $fresh->program_id);
+        $this->assertSame($this->kegiatan->id, $fresh->kegiatan_id);
+    }
+
+    #[Test]
+    public function update_rejects_foreign_tenant_cascade_parents(): void
+    {
+        $foreignInstansi = Instansi::factory()->create();
+        $foreignSasaran = SasaranStrategis::create([
+            'instansi_id' => $foreignInstansi->id,
+            'kode_sasaran_strategis' => 'SS-FRG-'.str()->random(6),
+            'nama_strategis' => 'Sasaran Asing',
+            'status' => 'aktif',
+        ]);
+        $foreignProgram = Program::factory()->create([
+            'instansi_id' => $foreignInstansi->id,
+            'sasaran_strategis_id' => $foreignSasaran->id,
+        ]);
+        $foreignKegiatan = Kegiatan::factory()->create([
+            'program_id' => $foreignProgram->id,
+        ]);
+
+        $indicator = PerformanceIndicator::factory()->create([
+            'instansi_id' => $this->instansi->id,
+            'category' => 'output',
+            'collection_method' => 'manual',
+            'frequency' => 'monthly',
+            'weight' => 25,
+        ]);
+
+        $this->actingAs($this->user)
+            ->put(route('sakip.indicators.update', $indicator), [
+                'instansi_id' => $this->instansi->id,
+                'code' => $indicator->code,
+                'name' => $indicator->name,
+                'measurement_unit' => 'Persen',
+                'data_source' => 'Internal',
+                'collection_method' => 'manual',
+                'frequency' => 'monthly',
+                'category' => 'output',
+                'weight' => 30,
+                'sasaran_strategis_id' => $foreignSasaran->id,
+                'program_id' => $foreignProgram->id,
+                'kegiatan_id' => $foreignKegiatan->id,
+            ])
+            ->assertSessionHasErrors([
+                'sasaran_strategis_id',
+                'program_id',
+                'kegiatan_id',
+            ]);
+    }
 }

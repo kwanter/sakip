@@ -378,6 +378,45 @@ class PerformanceIndicatorController extends Controller
             $frequencies = $this->getFrequencies();
             $collectionMethods = $this->getCollectionMethods();
 
+            $selectedInstansiId = old('instansi_id', $indicator->instansi_id);
+            $selectedSasaranId = old('sasaran_strategis_id', $indicator->sasaran_strategis_id);
+            $selectedProgramId = old('program_id', $indicator->program_id);
+
+            $sasaranStrategis = $selectedInstansiId
+                ? SasaranStrategis::where('instansi_id', $selectedInstansiId)
+                    ->where(function ($q) use ($selectedSasaranId) {
+                        $q->where('status', 'aktif');
+                        if ($selectedSasaranId) {
+                            $q->orWhere('id', $selectedSasaranId);
+                        }
+                    })
+                    ->orderBy('nama_strategis')
+                    ->get()
+                : collect();
+
+            $programs = ($selectedInstansiId && $selectedSasaranId)
+                ? Program::where('instansi_id', $selectedInstansiId)
+                    ->where('sasaran_strategis_id', $selectedSasaranId)
+                    ->where(function ($q) use ($selectedProgramId) {
+                        $q->where('status', 'aktif');
+                        if ($selectedProgramId) {
+                            $q->orWhere('id', $selectedProgramId);
+                        }
+                    })
+                    ->orderBy('nama_program')
+                    ->get()
+                : collect();
+
+            $kegiatans = ($selectedInstansiId && $selectedProgramId)
+                ? Kegiatan::whereHas(
+                    'program',
+                    fn ($q) => $q->where('instansi_id', $selectedInstansiId)
+                        ->whereKey($selectedProgramId),
+                )
+                    ->orderBy('nama_kegiatan')
+                    ->get()
+                : collect();
+
             return view(
                 'sakip.indicators.edit',
                 compact(
@@ -387,6 +426,9 @@ class PerformanceIndicatorController extends Controller
                     'categories',
                     'frequencies',
                     'collectionMethods',
+                    'sasaranStrategis',
+                    'programs',
+                    'kegiatans',
                 ),
             );
         } catch (\Exception $e) {
@@ -415,8 +457,7 @@ class PerformanceIndicatorController extends Controller
             $user = Auth::user();
             $oldValues = $indicator->toArray();
 
-            // Update the indicator
-            $indicator->update([
+            $payload = [
                 'name' => $request->get('name'),
                 'description' => $request->get('description'),
                 'measurement_unit' => $request->get('measurement_unit'),
@@ -427,10 +468,19 @@ class PerformanceIndicatorController extends Controller
                 'frequency' => $request->get('frequency'),
                 'category' => $request->get('category'),
                 'weight' => $request->get('weight', 0),
-                'is_mandatory' => $request->get('is_mandatory', false),
+                'is_mandatory' => $request->boolean('is_mandatory'),
                 'metadata' => $request->get('metadata', []),
                 'updated_by' => $user->id,
-            ]);
+            ];
+
+            foreach (['instansi_id', 'code', 'sasaran_strategis_id', 'program_id', 'kegiatan_id'] as $field) {
+                if ($request->exists($field)) {
+                    $payload[$field] = $request->input($field);
+                }
+            }
+
+            // Update the indicator
+            $indicator->update($payload);
 
             // Log the activity
             AuditLog::create([

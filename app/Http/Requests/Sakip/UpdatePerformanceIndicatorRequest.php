@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Sakip;
 
 use App\Constants\CollectionMethod;
+use App\Models\Program;
 use App\Rules\TenantRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -26,13 +27,30 @@ class UpdatePerformanceIndicatorRequest extends FormRequest
     public function rules(): array
     {
         $indicatorId = $this->route('indicator')?->id;
-        $instansiId = $this->input('instansi_id');
+        $instansiId = $this->input('instansi_id') ?? $this->route('indicator')?->instansi_id;
 
         return [
             // Tenant binding: an indicator may not be moved to another
             // institution by a delegated actor (ProgramFormRequest already
             // enforces the same rule for programs).
             'instansi_id' => TenantRule::ownInstansi($this->user()),
+            'sasaran_strategis_id' => [
+                'nullable',
+                Rule::exists('sasaran_strategis', 'id')->where('instansi_id', $instansiId),
+            ],
+            'program_id' => [
+                'nullable',
+                Rule::exists('programs', 'id')->where('instansi_id', $instansiId),
+            ],
+            'kegiatan_id' => [
+                'nullable',
+                Rule::exists('kegiatans', 'id')->whereIn(
+                    'program_id',
+                    Program::query()
+                        ->where('instansi_id', $instansiId)
+                        ->select('id'),
+                ),
+            ],
             'code' => 'required|string|max:50|unique:performance_indicators,code,'.$indicatorId,
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
