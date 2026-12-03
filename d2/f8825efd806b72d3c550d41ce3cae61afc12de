@@ -1,0 +1,14 @@
+tests/Feature/IndicatorShowRendersTest.php
+  h_00672522f4dbdd 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2f8825efd806b72d3c550d41ce3cae61afc12de",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
