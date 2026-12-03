@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Assessment;
 use App\Models\PerformanceData;
+use App\Models\Scopes\InstansiScope;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
@@ -14,7 +15,9 @@ class AssessmentPolicy
     public function viewAny(User $user)
     {
         return $user->can('view-assessment-reports')
-            || $user->can('submit-evaluation-findings');
+            || $user->can('view-assessments')
+            || $user->can('submit-evaluation-findings')
+            || $user->can('review-all-system-data');
     }
 
     public function view(User $user, Assessment $assessment)
@@ -23,7 +26,9 @@ class AssessmentPolicy
             return false;
         }
 
-        if ($user->can('view-assessment-reports')) {
+        if ($user->can('view-assessment-reports')
+            || $user->can('view-assessments')
+            || $user->can('review-all-system-data')) {
             return true;
         }
 
@@ -42,17 +47,16 @@ class AssessmentPolicy
             return false;
         }
 
-        if ($user->can('submit-evaluation-findings') && $assessment->assessed_by === $user->id) {
-            return in_array($assessment->status, ['draft', 'needs_revision'], true);
-        }
-
-        return false;
+        return $user->can('submit-evaluation-findings')
+            && $assessment->assessed_by === $user->id
+            && $assessment->status === 'pending';
     }
 
     public function delete(User $user, Assessment $assessment)
     {
         return $user->can('manage-high-level-settings')
-            && $this->sameTenant($user, $this->tenantId($assessment));
+            && $this->sameTenant($user, $this->tenantId($assessment))
+            && $assessment->status !== 'approved';
     }
 
     public function submitForReview(User $user, Assessment $assessment)
@@ -63,7 +67,7 @@ class AssessmentPolicy
 
         return $user->can('submit-evaluation-findings')
             && $assessment->assessed_by === $user->id
-            && $assessment->status === 'draft';
+            && $assessment->status === 'pending';
     }
 
     public function review(User $user, Assessment $assessment)
@@ -73,7 +77,7 @@ class AssessmentPolicy
         }
 
         return $user->can('review-all-system-data')
-            && $assessment->status === 'pending_review';
+            && $assessment->status === 'in_review';
     }
 
     public function assess(User $user, PerformanceData $performanceData)
@@ -91,9 +95,18 @@ class AssessmentPolicy
             return $assessment->instansi_id;
         }
 
-        $assessment->loadMissing('performanceData');
+        if ($assessment->relationLoaded('performanceData')) {
+            return $assessment->performanceData?->instansi_id;
+        }
 
-        return $assessment->performanceData?->instansi_id;
+        if (! $assessment->performance_data_id) {
+            return null;
+        }
+
+        return PerformanceData::withTrashed()
+            ->withoutGlobalScope(InstansiScope::class)
+            ->whereKey($assessment->performance_data_id)
+            ->value('instansi_id');
     }
 
     private function sameTenant(User $user, ?string $instansiId): bool

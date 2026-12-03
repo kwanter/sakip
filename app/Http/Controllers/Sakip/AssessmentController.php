@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Sakip;
 
 use App\Http\Controllers\Controller;
 use App\Models\Assessment;
-use App\Models\AssessmentCriterion;
 use App\Models\AuditLog;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
+use App\Models\Scopes\InstansiScope;
+use App\Models\User;
 use App\Services\AssessmentService;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -49,89 +51,65 @@ class AssessmentController extends Controller
 
         try {
             $user = Auth::user();
-            $instansiId = $user->instansi_id;
             $currentYear = Carbon::now()->year;
+            $isCrossAgency = $this->isCrossAgencyAssessmentViewer($user);
 
-            // Get assessments based on user role
             $query = Assessment::with([
-                'indicator',
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with(['indicator.instansi', 'instansi']),
                 'assessor',
-                'reviewer',
-            ])->whereYear('created_at', $currentYear);
+            ]);
 
-            // Role-based filtering
-            if ($user->hasRole('assessor')) {
-                $query->where('assessor_id', $user->id);
-            } elseif ($user->hasRole('reviewer')) {
-                $query->where('reviewer_id', $user->id);
-            } elseif (! $user->hasRole('superadmin')) {
-                $query->whereHas('indicator', function ($q) use ($instansiId) {
-                    $q->where(
-                        'performance_indicators.instansi_id',
-                        $instansiId,
-                    );
-                });
-            }
+            $this->applyAssessmentScope($query, $user);
 
-            // Apply filters
-            if ($request->filled('status')) {
+            $allowedStatuses = ['pending', 'in_review', 'completed', 'approved'];
+            if ($request->filled('status') && in_array($request->get('status'), $allowedStatuses, true)) {
                 $query->where('status', $request->get('status'));
             }
 
             if ($request->filled('category')) {
-                $query->whereHas('indicator', function ($q) use ($request) {
-                    $q->where('category', $request->get('category'));
+                $category = $request->get('category');
+                $query->whereHas('performanceData', function (Builder $pdQuery) use ($category) {
+                    $pdQuery->withoutGlobalScope(InstansiScope::class)
+                        ->whereHas('indicator', function (Builder $indQuery) use ($category) {
+                            $indQuery->withoutGlobalScope(InstansiScope::class)
+                                ->where('category', $category);
+                        });
                 });
             }
 
-            if ($request->filled('priority')) {
-                $query->where('priority', $request->get('priority'));
+            if ($request->filled('period') && is_numeric($request->get('period'))) {
+                $query->whereYear('created_at', (int) $request->get('period'));
             }
 
-            if ($request->filled('period')) {
-                $query->whereYear('created_at', $request->get('period'));
-            }
+            $assessments = $query
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->paginate(15)
+                ->withQueryString();
 
-            $assessments = $query->orderBy('created_at', 'desc')->paginate(15);
+            $statistics = $this->getAssessmentStatistics($user);
 
-            // Get assessment statistics
-            $statistics = $this->getAssessmentStatistics($user, $currentYear);
+            $pendingAssessments = $this->getPendingAssessments($user);
 
-            // Get pending assessments
-            $pendingAssessments = $this->getPendingAssessments(
-                $user,
-                $currentYear,
-            );
-
-            // Get recent activities
-            $recentActivities = Assessment::with([
-                'indicator',
+            $recentQuery = Assessment::with([
+                'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)
+                    ->with(['indicator', 'instansi']),
                 'assessor',
-                'reviewer',
-            ])
-                ->whereYear('created_at', $currentYear)
-                ->where(function ($q) use ($user, $instansiId) {
-                    if (! $user->hasRole('superadmin')) {
-                        $q->whereHas('indicator', function ($subQ) use (
-                            $instansiId,
-                        ) {
-                            $subQ->where(
-                                'performance_indicators.instansi_id',
-                                $instansiId,
-                            );
-                        });
-                    }
-                })
-                ->orderBy('updated_at', 'desc')
+            ]);
+            $this->applyAssessmentScope($recentQuery, $user);
+            $recentActivities = $recentQuery
+                ->orderByDesc('updated_at')
                 ->limit(10)
                 ->get();
 
-            // Get indicators for filter dropdown
-            $indicators = PerformanceIndicator::query();
-            if (! $user->hasRole('superadmin')) {
-                $indicators->where('instansi_id', $instansiId);
+            $indicatorsQuery = PerformanceIndicator::withoutGlobalScope(InstansiScope::class);
+            if (! $isCrossAgency) {
+                $user->instansi_id !== null
+                    ? $indicatorsQuery->where('instansi_id', $user->instansi_id)
+                    : $indicatorsQuery->whereRaw('1 = 0');
             }
-            $indicators = $indicators->orderBy('name')->get();
+            $indicators = $indicatorsQuery->orderBy('name')->get();
 
             return view(
                 'sakip.assessments.index',
@@ -155,64 +133,89 @@ class AssessmentController extends Controller
     }
 
     /**
-     * Show assessment form for a specific indicator
+     * Show assessment creation form (optional ?indicator_id= / ?performance_data_id= pre-filter)
      */
-    public function create(Request $request, PerformanceIndicator $indicator)
+    public function create(Request $request)
     {
         $this->authorize('create', Assessment::class);
 
         try {
             $user = Auth::user();
             $currentYear = Carbon::now()->year;
+            $isCrossAgency = $user->hasRole('Super Admin');
+            $indicatorId = $request->query('indicator_id');
+            $selectedPerformanceDataId = $request->query('performance_data_id');
 
-            // Get performance data for the indicator
-            $performanceData = PerformanceData::where(
-                'performance_indicator_id',
-                $indicator->id,
-            )
-                ->whereYear('period', $currentYear)
-                ->where('status', 'approved')
-                ->orderBy('period', 'desc')
-                ->get();
+            $performanceDataQuery = PerformanceData::withoutGlobalScope(InstansiScope::class)
+                ->with([
+                    'indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)->with('instansi'),
+                    'instansi',
+                ])
+                ->where('status', 'validated')
+                ->whereNotIn('id', Assessment::withTrashed()->select('performance_data_id'));
 
-            if ($performanceData->isEmpty()) {
-                return back()->with(
-                    'warning',
-                    'Tidak ada data kinerja yang tersedia untuk penilaian.',
-                );
+            if (! $isCrossAgency) {
+                $user->instansi_id !== null
+                    ? $performanceDataQuery->where('performance_data.instansi_id', $user->instansi_id)
+                    : $performanceDataQuery->whereRaw('1 = 0');
             }
 
-            // Get assessment criteria
-            $criteria = AssessmentCriterion::where(
-                'category',
-                $indicator->category,
-            )
-                ->orWhere('category', 'general')
-                ->orderBy('order')
+            $selectedIndicator = null;
+            if (is_string($indicatorId) && $indicatorId !== '') {
+                $performanceDataQuery->where('performance_indicator_id', $indicatorId);
+
+                $indicatorQuery = PerformanceIndicator::withoutGlobalScope(InstansiScope::class)
+                    ->whereKey($indicatorId);
+                if (! $isCrossAgency) {
+                    $user->instansi_id !== null
+                        ? $indicatorQuery->where('instansi_id', $user->instansi_id)
+                        : $indicatorQuery->whereRaw('1 = 0');
+                }
+                $selectedIndicator = $indicatorQuery->first();
+            }
+
+            $performanceData = $performanceDataQuery
+                ->orderByDesc('period')
+                ->orderByDesc('created_at')
                 ->get();
 
-            // Get available assessment periods
-            $availablePeriods = $this->getAvailableAssessmentPeriods(
-                $indicator,
-            );
+            $defaultCriteria = [
+                [
+                    'criteria_name' => 'Ketepatan Capaian Target',
+                    'score' => 85,
+                    'weight' => 1.0,
+                    'justification' => '',
+                ],
+                [
+                    'criteria_name' => 'Kelengkapan Dokumen Bukti',
+                    'score' => 85,
+                    'weight' => 1.0,
+                    'justification' => '',
+                ],
+                [
+                    'criteria_name' => 'Kualitas dan Konsistensi Pelaporan',
+                    'score' => 85,
+                    'weight' => 1.0,
+                    'justification' => '',
+                ],
+            ];
 
             return view(
                 'sakip.assessments.create',
                 compact(
-                    'indicator',
                     'performanceData',
-                    'criteria',
-                    'availablePeriods',
+                    'selectedIndicator',
+                    'selectedPerformanceDataId',
+                    'defaultCriteria',
                     'currentYear',
                 ),
             );
         } catch (\Exception $e) {
             Log::error('Assessment create form error: '.$e->getMessage());
 
-            return back()->with(
-                'error',
-                'Terjadi kesalahan saat memuat formulir penilaian.',
-            );
+            return redirect()
+                ->route('sakip.assessments.index')
+                ->with('error', 'Terjadi kesalahan saat memuat formulir penilaian.');
         }
     }
 
@@ -224,98 +227,112 @@ class AssessmentController extends Controller
         $this->authorize('create', Assessment::class);
 
         $validator = Validator::make($request->all(), [
-            'performance_data_id' => 'required|exists:performance_data,id',
-            'assessment_type' => 'required|in:monthly,quarterly,semester,annual',
-            'priority' => 'required|in:low,medium,high',
-            'criteria_scores' => 'required|array',
-            'criteria_scores.*' => 'required|numeric|between:0,100',
-            'overall_score' => 'required|numeric|between:0,100',
+            'performance_data_id' => 'required|uuid|exists:performance_data,id',
+            'assessment_type' => 'nullable|in:monthly,quarterly,semester,annual',
+            'priority' => 'nullable|in:low,medium,high',
+            'overall_score' => 'required_without:criteria|nullable|numeric|between:0,100',
+            'criteria' => 'nullable|array',
+            'criteria.*.criteria_name' => 'required_with:criteria|string|max:255',
+            'criteria.*.score' => 'required_with:criteria|numeric|between:0,100',
+            'criteria.*.weight' => 'nullable|numeric|min:0.01|max:100',
+            'criteria.*.justification' => 'nullable|string|max:1000',
+            'comments' => 'nullable|string|max:2000',
+            'recommendations' => 'nullable|string|max:2000',
             'strengths' => 'nullable|string|max:2000',
             'weaknesses' => 'nullable|string|max:2000',
-            'recommendations' => 'nullable|string|max:2000',
-            'notes' => 'nullable|string|max:1000',
         ]);
 
         if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
-        }
-
-        DB::beginTransaction();
-        try {
-            $user = Auth::user();
-            $performanceData = PerformanceData::findOrFail(
-                $request->get('performance_data_id'),
-            );
-
-            // Check authorization for this specific performance data
-            $this->authorize('assess', $performanceData);
-
-            // Check for existing assessment for this performance data
-            $existingAssessment = Assessment::where(
-                'performance_data_id',
-                $performanceData->id,
-            )
-                ->where('assessment_type', $request->get('assessment_type'))
-                ->first();
-
-            if ($existingAssessment) {
+            if ($request->expectsJson()) {
                 return response()->json(
                     [
                         'success' => false,
-                        'message' => 'Penilaian untuk data kinerja ini sudah ada.',
+                        'message' => 'Validasi gagal.',
+                        'errors' => $validator->errors(),
                     ],
                     422,
                 );
             }
 
-            // Create assessment
-            $assessment = Assessment::create([
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $performanceData = PerformanceData::withoutGlobalScope(InstansiScope::class)
+            ->with(['indicator' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class)])
+            ->findOrFail($request->input('performance_data_id'));
+
+        // Enforce per-record tenant isolation BEFORE checking business rules and outside try/catch.
+        $this->authorize('assess', [Assessment::class, $performanceData]);
+
+        if ($performanceData->status !== 'validated') {
+            $message = 'Hanya data kinerja berstatus tervalidasi yang dapat dinilai.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->back()->with('error', $message)->withInput();
+        }
+
+        if (Assessment::withTrashed()->where('performance_data_id', $performanceData->id)->exists()) {
+            $message = 'Penilaian untuk data kinerja ini sudah ada.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->back()->with('error', $message)->withInput();
+        }
+
+        $criteriaRows = collect($request->input('criteria', []))
+            ->filter(fn ($item) => is_array($item) && filled($item['criteria_name'] ?? null))
+            ->values();
+
+        $overallScore = $this->resolveOverallScore($request->input('overall_score'), $criteriaRows->all());
+
+        if ($overallScore === null) {
+            $message = 'Skor penilaian wajib diisi.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : redirect()->back()->withErrors(['overall_score' => $message])->withInput();
+        }
+
+        DB::beginTransaction();
+        try {
+            $user = Auth::user();
+
+            $metadata = array_filter([
+                'assessment_type' => $request->input('assessment_type', 'quarterly'),
+                'priority' => $request->input('priority', 'medium'),
+                'strengths' => $request->input('strengths'),
+                'weaknesses' => $request->input('weaknesses'),
+            ], fn ($value) => $value !== null && $value !== '');
+
+            $assessment = new Assessment([
                 'performance_data_id' => $performanceData->id,
-                'assessed_by' => $user->id,
-                'assessment_type' => $request->get('assessment_type'),
-                'priority' => $request->get('priority'),
-                'overall_score' => $request->get('overall_score'),
-                'strengths' => $request->get('strengths'),
-                'weaknesses' => $request->get('weaknesses'),
-                'recommendations' => $request->get('recommendations'),
-                'notes' => $request->get('notes'),
-                'status' => 'draft',
-                'created_by' => $user->id,
-                'updated_by' => $user->id,
+                'overall_score' => $overallScore,
+                'comments' => $request->input('comments'),
+                'recommendations' => $request->input('recommendations'),
+                'status' => 'pending',
+                'assessed_at' => now(),
+                'metadata' => $metadata,
             ]);
+            $assessment->assessed_by = $user->id;
+            $assessment->created_by = $user->id;
+            $assessment->updated_by = $user->id;
+            $assessment->save();
 
-            // Store criteria scores
-            // PERFORMANCE: Use bulk insert instead of loop to avoid N+1 query problem
-            $criteriaScoresData = [];
-            $now = now();
-
-            foreach ($request->get('criteria_scores') as $criterionId => $score) {
-                $criteriaScoresData[] = [
-                    'assessment_id' => $assessment->id,
-                    'assessment_criterion_id' => $criterionId,
-                    'score' => $score,
+            foreach ($criteriaRows as $row) {
+                $assessment->assessmentCriteria()->create([
+                    'criteria_name' => $row['criteria_name'],
+                    'score' => round((float) $row['score'], 2),
+                    'weight' => round((float) ($row['weight'] ?? 1.0), 2),
+                    'justification' => $row['justification'] ?? null,
                     'created_by' => $user->id,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+                    'updated_by' => $user->id,
+                ]);
             }
 
-            // Bulk insert in single query using relationship
-            if (! empty($criteriaScoresData)) {
-                $assessment->criteriaScores()->insert($criteriaScoresData);
-            }
-
-            // Log the activity
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $performanceData->instansi_id ?? $user->instansi_id,
                 'action' => 'CREATE',
                 'module' => 'SAKIP',
                 'description' => "Membuat penilaian untuk data kinerja ID: {$performanceData->id}",
@@ -325,25 +342,29 @@ class AssessmentController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Penilaian berhasil dibuat.',
-                'data' => [
-                    'id' => $assessment->id,
-                    'status' => $assessment->status,
-                ],
-            ]);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Penilaian berhasil dibuat.',
+                    'data' => [
+                        'id' => $assessment->id,
+                        'status' => $assessment->status,
+                    ],
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.assessments.show', $assessment)
+                ->with('success', 'Penilaian berhasil dibuat.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Store assessment error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat membuat penilaian.',
-                ],
-                500,
-            );
+            $errorMessage = 'Terjadi kesalahan saat membuat penilaian.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->back()->with('error', $errorMessage)->withInput();
         }
     }
 
@@ -821,7 +842,9 @@ class AssessmentController extends Controller
 
         try {
             $user = Auth::user();
-            $year = $request->get('year', Carbon::now()->year);
+            $year = $request->filled('year') && is_numeric($request->get('year'))
+                ? (int) $request->get('year')
+                : null;
 
             $statistics = $this->getAssessmentStatistics($user, $year);
 
@@ -842,77 +865,126 @@ class AssessmentController extends Controller
         }
     }
 
-    /**
-     * Get assessment statistics
-     */
-    private function getAssessmentStatistics($user, $year)
+    private function isCrossAgencyAssessmentViewer(User $user): bool
     {
-        $query = Assessment::whereYear('created_at', $year);
+        return $user->hasRole('Super Admin')
+            || ($user->instansi_id === null && $user->hasAnyRole(['Executive', 'Auditor']));
+    }
 
-        // Role-based filtering
-        if ($user->hasRole('assessor')) {
-            $query->where('assessor_id', $user->id);
-        } elseif ($user->hasRole('reviewer')) {
-            $query->where('reviewer_id', $user->id);
-        } elseif (! $user->hasRole('superadmin')) {
-            $query->whereHas('indicator', function ($q) use ($user) {
-                $q->where(
-                    'performance_indicators.instansi_id',
-                    $user->instansi_id,
-                );
-            });
+    private function applyAssessmentScope(Builder $query, User $user): Builder
+    {
+        if ($this->isCrossAgencyAssessmentViewer($user)) {
+            return $query->whereHas(
+                'performanceData',
+                fn (Builder $pdQuery) => $pdQuery->withoutGlobalScope(InstansiScope::class),
+            );
         }
 
-        $totalAssessments = $query->count();
-        $byStatus = $query
+        if ($user->instansi_id !== null) {
+            $query->whereHas(
+                'performanceData',
+                fn (Builder $pdQuery) => $pdQuery
+                    ->withoutGlobalScope(InstansiScope::class)
+                    ->where('performance_data.instansi_id', $user->instansi_id),
+            );
+
+            if (! ($user->can('view-assessment-reports')
+                || $user->can('view-assessments')
+                || $user->can('review-all-system-data'))) {
+                $query->where('assessed_by', $user->id);
+            }
+
+            return $query;
+        }
+
+        return $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $criteriaRows
+     */
+    private function resolveOverallScore(mixed $explicitScore, array $criteriaRows): ?float
+    {
+        if ($explicitScore !== null && $explicitScore !== '') {
+            return round((float) $explicitScore, 2);
+        }
+
+        if ($criteriaRows === []) {
+            return null;
+        }
+
+        $totalWeighted = 0.0;
+        $totalWeight = 0.0;
+
+        foreach ($criteriaRows as $row) {
+            $score = (float) ($row['score'] ?? 0);
+            $weight = (float) ($row['weight'] ?? 1.0);
+            $totalWeighted += $score * $weight;
+            $totalWeight += $weight;
+        }
+
+        return $totalWeight > 0 ? round($totalWeighted / $totalWeight, 2) : null;
+    }
+
+    /**
+     * Get assessment statistics scoped by tenant and user role.
+     */
+    private function getAssessmentStatistics(User $user, ?int $year = null): array
+    {
+        $baseQuery = Assessment::query();
+        $this->applyAssessmentScope($baseQuery, $user);
+
+        if ($year !== null) {
+            $baseQuery->whereYear('created_at', $year);
+        }
+
+        $totalAssessments = (clone $baseQuery)->count();
+        $byStatus = (clone $baseQuery)
             ->select('status', DB::raw('count(*) as count'))
             ->groupBy('status')
             ->pluck('count', 'status')
             ->toArray();
 
-        $averageScore = $query->avg('overall_score');
+        $averageScore = (clone $baseQuery)->avg('overall_score');
+
+        $pending = (int) ($byStatus['pending'] ?? 0);
+        $inReview = (int) ($byStatus['in_review'] ?? 0);
+        $completed = (int) ($byStatus['completed'] ?? 0) + (int) ($byStatus['approved'] ?? 0);
 
         return [
+            'total' => $totalAssessments,
+            'completed' => $completed,
+            'pending' => $pending,
+            'in_review' => $inReview,
+            'approved' => (int) ($byStatus['approved'] ?? 0),
+            'avg_score' => round((float) ($averageScore ?? 0), 2),
             'total_assessments' => $totalAssessments,
             'by_status' => $byStatus,
-            'average_score' => round($averageScore, 2),
-            'pending_review' => $byStatus['pending_review'] ?? 0,
-            'approved' => $byStatus['approved'] ?? 0,
-            'rejected' => $byStatus['rejected'] ?? 0,
-            'needs_revision' => $byStatus['needs_revision'] ?? 0,
+            'average_score' => round((float) ($averageScore ?? 0), 2),
+            'pending_review' => $inReview,
         ];
     }
 
     /**
-     * Get pending assessments
+     * Get pending assessments scoped by tenant and user role.
      */
-    private function getPendingAssessments($user, $year)
+    private function getPendingAssessments(User $user, ?int $year = null)
     {
-        $query = Assessment::with(['performanceData', 'assessor'])->whereYear(
-            'created_at',
-            $year,
-        );
+        $query = Assessment::with([
+            'performanceData' => fn ($q) => $q->withoutGlobalScope(InstansiScope::class),
+            'assessor',
+        ]);
+        $this->applyAssessmentScope($query, $user);
 
-        if ($user->hasRole('assessor')) {
-            $query->where('assessor_id', $user->id)->where('status', 'draft');
-        } elseif ($user->hasRole('reviewer')) {
-            $query
-                ->where('reviewer_id', $user->id)
-                ->where('status', 'pending_review');
-        } elseif (! $user->hasRole('superadmin')) {
-            $query
-                ->whereHas('indicator', function ($q) use ($user) {
-                    $q->where(
-                        'performance_indicators.instansi_id',
-                        $user->instansi_id,
-                    );
-                })
-                ->whereIn('status', ['draft', 'pending_review']);
-        } else {
-            $query->whereIn('status', ['draft', 'pending_review']);
+        if ($year !== null) {
+            $query->whereYear('created_at', $year);
         }
 
-        return $query->orderBy('created_at', 'desc')->limit(10)->get();
+        return $query
+            ->whereIn('status', ['pending', 'in_review'])
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
     }
 
     /**
