@@ -101,6 +101,17 @@
                     </thead>
                     <tbody>
                         @forelse(($reports ?? []) as $report)
+                        @php
+                            $rawFormat = strtolower((string) ($report->file_format ?? 'pdf'));
+                            $fallbackFormat = match ($rawFormat) {
+                                'excel', 'xlsx', 'xls' => 'excel',
+                                'word', 'doc', 'docx' => 'word',
+                                default => 'pdf',
+                            };
+                            $downloadHref = filled($report->file_path)
+                                ? route('sakip.reports.download', $report)
+                                : route('sakip.reports.export', ['report' => $report, 'format' => $fallbackFormat]);
+                        @endphp
                         <tr>
                             <td>
                                 <div>
@@ -126,13 +137,14 @@
                                     <a href="{{ route('sakip.reports.show', $report) }}" class="btn btn-outline-primary" title="Lihat">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <a href="{{ route('sakip.reports.download', $report) }}" class="btn btn-outline-primary" title="Unduh">
+                                    <a href="{{ $downloadHref }}" class="btn btn-outline-primary" title="Unduh">
                                         <i class="fas fa-download"></i>
                                     </a>
                                     @if($report->status !== 'approved')
                                     @can('approve', $report)
                                     <form action="{{ route('sakip.reports.approve', $report) }}" method="POST" class="d-inline" data-confirm="Setujui laporan ini?">
                                         @csrf
+                                        <input type="hidden" name="approval_decision" value="approved">
                                         <button type="submit" class="btn btn-outline-success" title="Setujui">
                                             <i class="fas fa-check"></i>
                                         </button>

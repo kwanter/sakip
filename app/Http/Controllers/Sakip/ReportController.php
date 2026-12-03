@@ -649,71 +649,86 @@ class ReportController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
+            if ($request->expectsJson()) {
+                return response()->json(
+                    [
+                        'success' => false,
+                        'message' => 'Validasi gagal.',
+                        'errors' => $validator->errors(),
+                    ],
+                    422,
+                );
+            }
+
+            return redirect()->back()->withErrors($validator)->withInput();
         }
 
         DB::beginTransaction();
         try {
             $user = Auth::user();
             $oldStatus = $report->status;
-            $approvalDecision = $request->get('approval_decision');
+            $approvalDecision = $request->input('approval_decision');
+            $reportLabel = $report->title ?? $report->report_type ?? $report->id;
 
-            // Update report based on approval decision
-            $updateData = [
+            // The reports table has no approval_notes or approved_at columns; persist approval metadata in parameters.
+            $parameters = is_array($report->parameters) ? $report->parameters : [];
+            $parameters['approval'] = [
+                'decision' => $approvalDecision,
+                'notes' => $request->input('approval_notes'),
                 'approver_id' => $user->id,
-                'approval_notes' => $request->get('approval_notes'),
-                'approved_at' => Carbon::now(),
-                'updated_by' => $user->id,
+                'approved_at' => Carbon::now()->toIso8601String(),
             ];
 
-            if ($approvalDecision === 'approved') {
-                $updateData['status'] = 'approved';
-            } else {
-                $updateData['status'] = 'rejected';
-            }
+            $nextStatus = $approvalDecision === 'approved' ? 'approved' : 'rejected';
 
-            $report->update($updateData);
+            $report->update([
+                'approver_id' => $user->id,
+                'status' => $nextStatus,
+                'parameters' => $parameters,
+                'updated_by' => $user->id,
+            ]);
 
-            // Log the activity
             AuditLog::create([
                 'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
+                'instansi_id' => $report->instansi_id ?? $user->instansi_id,
                 'action' => 'APPROVE',
                 'module' => 'SAKIP',
-                'description' => "Menyetujui laporan: {$report->title} (Keputusan: {$approvalDecision})",
+                'description' => "Memproses laporan: {$reportLabel} (Keputusan: {$approvalDecision})",
                 'old_values' => ['status' => $oldStatus],
-                'new_values' => ['status' => $updateData['status']],
+                'new_values' => ['status' => $nextStatus],
             ]);
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Laporan berhasil diproses.',
-                'data' => [
-                    'id' => $report->id,
-                    'status' => $report->status,
-                    'decision' => $approvalDecision,
-                ],
-            ]);
-        } catch (\Exception $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Laporan berhasil diproses.',
+                    'data' => [
+                        'id' => $report->id,
+                        'status' => $report->status,
+                        'decision' => $approvalDecision,
+                    ],
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.reports.index')
+                ->with(
+                    'success',
+                    $approvalDecision === 'approved'
+                        ? 'Laporan berhasil disetujui.'
+                        : 'Laporan berhasil ditolak.',
+                );
+        } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Approve report error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat memproses persetujuan laporan.',
-                ],
-                500,
-            );
+            $errorMessage = 'Terjadi kesalahan saat memproses persetujuan laporan.';
+
+            return $request->expectsJson()
+                ? response()->json(['success' => false, 'message' => $errorMessage], 500)
+                : redirect()->back()->with('error', $errorMessage);
         }
     }
 
