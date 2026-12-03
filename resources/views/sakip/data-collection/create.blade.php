@@ -21,6 +21,13 @@
     </div>
 
     <!-- Alert Section -->
+    <div id="formAlert" class="d-none mb-3"></div>
+
+    @php
+        $currentIndicatorId = old('indicator_id', $selectedIndicator?->id ?? $performanceData->performance_indicator_id ?? '');
+        $currentInstansiId = old('instansi_id', $selectedIndicator?->instansi_id ?? $performanceData->instansi_id ?? auth()->user()?->instansi_id ?? '');
+        $selectedTargetValue = $targets->first()?->target_value ?? $selectedIndicator?->targets?->first()?->target_value ?? '';
+    @endphp
 
     <!-- Form Card -->
     <div class="card">
@@ -40,30 +47,13 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="indicator_id" class="form-label">Indikator Kinerja <span class="text-danger">*</span></label>
-                                <select id="indicator_id" name="indicator_id" required class="form-select @error('indicator_id') is-invalid @enderror">
-                                    <option value="">Pilih Indikator</option>
-                                    @foreach($indicators as $indicator)
-                                        <option value="{{ $indicator->id }}" data-unit="{{ $indicator->measurement_unit }}" data-category="{{ $indicator->category }}" data-frequency="{{ $indicator->frequency }}" data-description="{{ $indicator->description }}"
-                                            {{ old('indicator_id', $performanceData->indicator_id ?? '') == $indicator->id ? 'selected' : '' }}>
-                                            {{ $indicator->code }} - {{ $indicator->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('indicator_id')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group mb-3">
                                 <label for="instansi_id" class="form-label">Instansi <span class="text-danger">*</span></label>
                                 <select id="instansi_id" name="instansi_id" required class="form-select @error('instansi_id') is-invalid @enderror">
                                     <option value="">Pilih Instansi</option>
                                     @if(isset($instansis))
                                         @foreach($instansis as $instansi)
                                             <option value="{{ $instansi->id }}"
-                                                {{ old('instansi_id', $performanceData->instansi_id ?? '') == $instansi->id ? 'selected' : '' }}>
+                                                {{ $currentInstansiId == $instansi->id ? 'selected' : '' }}>
                                                 {{ $instansi->nama_instansi }}
                                             </option>
                                         @endforeach
@@ -76,12 +66,42 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
+                                <label for="indicator_id" class="form-label">Indikator Kinerja <span class="text-danger">*</span></label>
+                                <select id="indicator_id" name="indicator_id" required class="form-select @error('indicator_id') is-invalid @enderror">
+                                    <option value="">Pilih Indikator</option>
+                                    @foreach($indicators as $ind)
+                                        @php
+                                            $indTarget = $ind->targets->firstWhere('year', $currentYear ?? date('Y'))?->target_value
+                                                ?? $ind->targets->first()?->target_value
+                                                ?? '';
+                                        @endphp
+                                        <option value="{{ $ind->id }}"
+                                            data-instansi-id="{{ $ind->instansi_id }}"
+                                            data-unit="{{ $ind->measurement_unit }}"
+                                            data-category="{{ $ind->category }}"
+                                            data-frequency="{{ $ind->frequency }}"
+                                            data-description="{{ $ind->description }}"
+                                            data-source="{{ $ind->data_source }}"
+                                            data-collection-method="{{ $ind->collection_method }}"
+                                            data-target="{{ $indTarget }}"
+                                            {{ $currentIndicatorId == $ind->id ? 'selected' : '' }}>
+                                            {{ $ind->code }} - {{ $ind->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('indicator_id')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
                                 <label for="year" class="form-label">Tahun <span class="text-danger">*</span></label>
                                 <select id="year" name="year" required class="form-select @error('year') is-invalid @enderror">
                                     <option value="">Pilih Tahun</option>
                                     @for($y = date('Y') - 2; $y <= date('Y') + 1; $y++)
                                         <option value="{{ $y }}"
-                                            {{ old('year', $performanceData->year ?? date('Y')) == $y ? 'selected' : '' }}>
+                                            {{ old('year', $currentYear ?? date('Y')) == $y ? 'selected' : '' }}>
                                             {{ $y }}
                                         </option>
                                     @endfor
@@ -96,12 +116,14 @@
                                 <label for="period" class="form-label">Periode <span class="text-danger">*</span></label>
                                 <select id="period" name="period" required class="form-select @error('period') is-invalid @enderror">
                                     <option value="">Pilih Periode</option>
-                                    <option value="triwulan-1" {{ old('period', $performanceData->period ?? '') == 'triwulan-1' ? 'selected' : '' }}>Triwulan I (Januari - Maret)</option>
-                                    <option value="triwulan-2" {{ old('period', $performanceData->period ?? '') == 'triwulan-2' ? 'selected' : '' }}>Triwulan II (April - Juni)</option>
-                                    <option value="triwulan-3" {{ old('period', $performanceData->period ?? '') == 'triwulan-3' ? 'selected' : '' }}>Triwulan III (Juli - September)</option>
-                                    <option value="triwulan-4" {{ old('period', $performanceData->period ?? '') == 'triwulan-4' ? 'selected' : '' }}>Triwulan IV (Oktober - Desember)</option>
-                                    <option value="bulanan" {{ old('period', $performanceData->period ?? '') == 'bulanan' ? 'selected' : '' }}>Bulanan</option>
-                                    <option value="tahunan" {{ old('period', $performanceData->period ?? '') == 'tahunan' ? 'selected' : '' }}>Tahunan</option>
+                                    @foreach($availablePeriods ?? [] as $periodItem)
+                                        @php
+                                            $periodVal = $periodItem->format('Y-m-d');
+                                        @endphp
+                                        <option value="{{ $periodVal }}" {{ old('period') == $periodVal ? 'selected' : '' }}>
+                                            {{ $periodItem->translatedFormat('F Y') }}
+                                        </option>
+                                    @endforeach
                                 </select>
                                 @error('period')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -120,33 +142,30 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="value" class="form-label">Nilai Capaian <span class="text-danger">*</span></label>
-                                <input type="number" step="0.01" id="value" name="value" required
-                                    value="{{ old('value', $performanceData->actual ?? '') }}"
-                                    class="form-control @error('value') is-invalid @enderror"
+                                <label for="actual_value" class="form-label">Nilai Capaian <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" id="actual_value" name="actual_value" required
+                                    value="{{ old('actual_value', $performanceData->actual_value ?? '') }}"
+                                    class="form-control @error('actual_value') is-invalid @enderror"
                                     placeholder="Masukkan nilai capaian">
-                                @error('value')
+                                @error('actual_value')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="target" class="form-label">Target</label>
-                                <input type="number" step="0.01" id="target" name="target"
-                                    value="{{ old('target', $performanceData->target ?? '') }}"
-                                    class="form-control @error('target') is-invalid @enderror"
-                                    placeholder="Masukkan target kinerja">
-                                @error('target')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <label for="target_value" class="form-label">Target Tahunan (Referensi)</label>
+                                <input type="number" step="0.01" id="target_value" readonly
+                                    value="{{ $selectedTargetValue }}"
+                                    class="form-control"
+                                    placeholder="Mengikuti target indikator pada tahun berjalan">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="data_source" class="form-label">Sumber Data <span class="text-danger">*</span></label>
-                                <input type="text" id="data_source" name="data_source" required
-                                    value="{{ old('data_source', $performanceData->data_source ?? '') }}"
+                                <label for="data_source" class="form-label">Sumber Data</label>
+                                <input type="text" id="data_source" name="data_source"
+                                    value="{{ old('data_source', $selectedIndicator?->data_source ?? $performanceData->data_source ?? '') }}"
                                     class="form-control @error('data_source') is-invalid @enderror"
                                     placeholder="Contoh: Sistem Informasi, Laporan, Survey">
                                 @error('data_source')
@@ -157,12 +176,17 @@
                         <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="collection_method" class="form-label">Metode Pengumpulan</label>
+                                @php
+                                    $selectedMethod = old('collection_method', $selectedIndicator?->collection_method ?? $performanceData->collection_method ?? '');
+                                @endphp
                                 <select id="collection_method" name="collection_method" class="form-select @error('collection_method') is-invalid @enderror">
                                     <option value="">Pilih Metode</option>
-                                    <option value="manual" {{ old('collection_method', $performanceData->collection_method ?? '') == 'manual' ? 'selected' : '' }}>Manual</option>
-                                    <option value="automated" {{ old('collection_method', $performanceData->collection_method ?? '') == 'automated' ? 'selected' : '' }}>Otomatis</option>
-                                    <option value="survey" {{ old('collection_method', $performanceData->collection_method ?? '') == 'survey' ? 'selected' : '' }}>Survey</option>
-                                    <option value="interview" {{ old('collection_method', $performanceData->collection_method ?? '') == 'interview' ? 'selected' : '' }}>Wawancara</option>
+                                    <option value="manual" {{ $selectedMethod == 'manual' ? 'selected' : '' }}>Manual</option>
+                                    <option value="automated" {{ $selectedMethod == 'automated' ? 'selected' : '' }}>Otomatis</option>
+                                    <option value="survey" {{ $selectedMethod == 'survey' ? 'selected' : '' }}>Survei</option>
+                                    <option value="interview" {{ $selectedMethod == 'interview' ? 'selected' : '' }}>Wawancara</option>
+                                    <option value="observation" {{ $selectedMethod == 'observation' ? 'selected' : '' }}>Observasi</option>
+                                    <option value="document_review" {{ $selectedMethod == 'document_review' ? 'selected' : '' }}>Telaah Dokumen</option>
                                 </select>
                                 @error('collection_method')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -190,16 +214,16 @@
                         <span>Dokumen Bukti</span>
                     </div>
                     <div class="upload-area" id="uploadArea">
-                        <input type="file" id="evidence_documents" name="evidence_documents[]" multiple
+                        <input type="file" id="evidence_files" name="evidence_files[]" multiple
                             accept=".pdf,.xlsx,.xls,.doc,.docx,.jpg,.jpeg,.png" class="d-none">
                         <div class="upload-area-content">
                             <i class="fas fa-cloud-upload-alt upload-icon"></i>
                             <p class="upload-text">Drag & drop file di sini atau</p>
-                            <label for="evidence_documents" class="btn btn-outline-primary btn-sm mb-0">
+                            <label for="evidence_files" class="btn btn-outline-primary btn-sm mb-0">
                                 <i class="fas fa-folder-open"></i>
                                 <span class="ms-1">Pilih File</span>
                             </label>
-                            <p class="upload-hint">PDF, Excel, Word, Gambar (Maks. 5MB per file)</p>
+                            <p class="upload-hint">PDF, Excel, Word, Gambar (Maks. 10MB per file)</p>
                         </div>
                     </div>
 
@@ -221,7 +245,7 @@
                                     <a href="{{ route('sakip.evidence.download', $document) }}" target="_blank" class="btn btn-sm btn-outline-primary me-1">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <button type="button" data-onclick="removeEvidence({{ $document->id }})" class="btn btn-sm btn-outline-danger">
+                                    <button type="button" data-remove-evidence="{{ $document->id }}" class="btn btn-sm btn-outline-danger">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </div>
@@ -288,22 +312,138 @@
 
 @push('scripts')
 <script nonce="{{ app()->bound('csp-nonce') ? app('csp-nonce') : '' }}">
-    // Indicator preview functionality
-    document.getElementById('indicator_id').addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        const indicatorId = this.value;
+    const indicatorSelect = document.getElementById('indicator_id');
+    const instansiSelect = document.getElementById('instansi_id');
+    const yearSelect = document.getElementById('year');
+    const periodSelect = document.getElementById('period');
+    const form = document.getElementById('dataCollectionForm');
+    const formAlert = document.getElementById('formAlert');
+    const dataSourceInput = document.getElementById('data_source');
+    const methodSelect = document.getElementById('collection_method');
+    let submittedAction = 'draft';
 
-        if (indicatorId) {
+    if (dataSourceInput) {
+        dataSourceInput.addEventListener('input', function() {
+            this.dataset.userEdited = 'true';
+        });
+    }
+
+    if (methodSelect) {
+        methodSelect.addEventListener('change', function() {
+            this.dataset.userEdited = 'true';
+        });
+    }
+
+    const monthNames = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    function buildPeriodOptions() {
+        const selectedOption = indicatorSelect.options[indicatorSelect.selectedIndex];
+        const frequency = selectedOption && selectedOption.value ? (selectedOption.dataset.frequency || 'monthly') : 'monthly';
+        const year = yearSelect.value || String(new Date().getFullYear());
+        const currentValue = periodSelect.value;
+
+        periodSelect.innerHTML = '<option value="">Pilih Periode</option>';
+
+        let definitions = [];
+        if (frequency === 'quarterly') {
+            definitions = [
+                { month: '01', label: 'Triwulan I (' + year + '-01)' },
+                { month: '04', label: 'Triwulan II (' + year + '-04)' },
+                { month: '07', label: 'Triwulan III (' + year + '-07)' },
+                { month: '10', label: 'Triwulan IV (' + year + '-10)' },
+            ];
+        } else if (frequency === 'semester') {
+            definitions = [
+                { month: '01', label: 'Semester I (' + year + '-01)' },
+                { month: '07', label: 'Semester II (' + year + '-07)' },
+            ];
+        } else if (frequency === 'annual') {
+            definitions = [
+                { month: '01', label: 'Tahunan (' + year + ')' },
+            ];
+        } else {
+            for (let m = 1; m <= 12; m++) {
+                const mm = String(m).padStart(2, '0');
+                definitions.push({ month: mm, label: monthNames[m - 1] + ' ' + year });
+            }
+        }
+
+        definitions.forEach((item) => {
+            const opt = document.createElement('option');
+            opt.value = year + '-' + item.month + '-01';
+            opt.textContent = item.label;
+            if (currentValue === opt.value) {
+                opt.selected = true;
+            }
+            periodSelect.appendChild(opt);
+        });
+    }
+
+    function filterIndicatorsByInstansi() {
+        const selectedInstansi = instansiSelect.value;
+        Array.from(indicatorSelect.options).forEach((option) => {
+            if (!option.value) return;
+            const matches = !selectedInstansi || option.dataset.instansiId === selectedInstansi;
+            option.hidden = !matches;
+            option.disabled = !matches;
+            if (!matches && option.selected) {
+                indicatorSelect.value = '';
+            }
+        });
+        syncIndicatorDetails();
+    }
+
+    function syncIndicatorDetails() {
+        const selectedOption = indicatorSelect.options[indicatorSelect.selectedIndex];
+        const indicatorId = indicatorSelect.value;
+
+        if (indicatorId && selectedOption) {
             document.getElementById('indicatorPreview').style.display = 'block';
             document.getElementById('previewCode').textContent = selectedOption.text.split(' - ')[0];
             document.getElementById('previewUnit').textContent = selectedOption.dataset.unit || '-';
             document.getElementById('previewCategory').querySelector('.badge').textContent = selectedOption.dataset.category || '-';
             document.getElementById('previewFrequency').textContent = selectedOption.dataset.frequency || '-';
             document.getElementById('previewDescription').textContent = selectedOption.dataset.description || '-';
+
+            if (selectedOption.dataset.instansiId && instansiSelect.value !== selectedOption.dataset.instansiId) {
+                instansiSelect.value = selectedOption.dataset.instansiId;
+            }
+
+            if (dataSourceInput && dataSourceInput.dataset.userEdited !== 'true') {
+                dataSourceInput.value = selectedOption.dataset.source || '';
+            }
+
+            if (methodSelect && methodSelect.dataset.userEdited !== 'true') {
+                methodSelect.value = selectedOption.dataset.collectionMethod || '';
+            }
+
+            const targetInput = document.getElementById('target_value');
+            if (targetInput) {
+                targetInput.value = selectedOption.dataset.target || '';
+            }
         } else {
             document.getElementById('indicatorPreview').style.display = 'none';
+            if (dataSourceInput && dataSourceInput.dataset.userEdited !== 'true') {
+                dataSourceInput.value = '';
+            }
+            if (methodSelect && methodSelect.dataset.userEdited !== 'true') {
+                methodSelect.value = '';
+            }
+            const targetInput = document.getElementById('target_value');
+            if (targetInput) {
+                targetInput.value = '';
+            }
         }
-    });
+
+        buildPeriodOptions();
+    }
+
+    instansiSelect.addEventListener('change', filterIndicatorsByInstansi);
+    indicatorSelect.addEventListener('change', syncIndicatorDetails);
+    yearSelect.addEventListener('change', buildPeriodOptions);
 
     // Get file icon based on extension
     function getFileIcon(filename) {
@@ -358,10 +498,16 @@
         return item;
     }
 
+    const evidenceInput = document.getElementById('evidence_files');
+
     // File upload preview
-    document.getElementById('evidence_documents').addEventListener('change', function() {
+    evidenceInput.addEventListener('change', function() {
         const files = this.files;
         const fileList = document.getElementById('fileList');
+
+        while (fileList.firstChild) {
+            fileList.removeChild(fileList.firstChild);
+        }
 
         if (files.length > 0) {
             const listGroup = document.createElement('div');
@@ -373,10 +519,7 @@
                 listGroup.appendChild(listItem);
             }
 
-            fileList.innerHTML = '';
             fileList.appendChild(listGroup);
-        } else {
-            fileList.innerHTML = '';
         }
     });
 
@@ -402,17 +545,90 @@
 
     uploadArea.addEventListener('drop', (e) => {
         const files = e.dataTransfer.files;
-        document.getElementById('evidence_documents').files = files;
-        document.getElementById('evidence_documents').dispatchEvent(new Event('change'));
+        evidenceInput.files = files;
+        evidenceInput.dispatchEvent(new Event('change'));
     });
 
-    // Remove evidence document
-    function removeEvidence(documentId) {
+    function showFormAlert(message, messages = []) {
+        while (formAlert.firstChild) {
+            formAlert.removeChild(formAlert.firstChild);
+        }
+        formAlert.className = 'alert alert-danger mb-3';
+        formAlert.setAttribute('role', 'alert');
+
+        const title = document.createElement('div');
+        title.className = 'fw-bold';
+        title.textContent = message;
+        formAlert.appendChild(title);
+
+        if (messages.length > 0) {
+            const list = document.createElement('ul');
+            list.className = 'mb-0 mt-1';
+            messages.forEach((msg) => {
+                const li = document.createElement('li');
+                li.textContent = msg;
+                list.appendChild(li);
+            });
+            formAlert.appendChild(list);
+        }
+    }
+
+    form.querySelectorAll('button[type="submit"][name="action"]').forEach((btn) => {
+        btn.addEventListener('click', function() {
+            submittedAction = this.value;
+        });
+    });
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const actionValue = (e.submitter && e.submitter.value) ? e.submitter.value : submittedAction;
+        formData.set('action', actionValue);
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+            const payload = await response.json();
+
+            if (response.ok && payload.success) {
+                const targetUrl = (payload.data && payload.data.redirect)
+                    ? payload.data.redirect
+                    : '/sakip/data-collection/' + encodeURIComponent(payload.data.id);
+                window.location.href = targetUrl;
+                return;
+            }
+
+            const errorMessages = [];
+            if (payload.errors) {
+                Object.values(payload.errors).forEach((items) => {
+                    if (Array.isArray(items)) {
+                        items.forEach((msg) => errorMessages.push(msg));
+                    }
+                });
+            }
+            showFormAlert(payload.message || 'Terjadi kesalahan saat menyimpan data kinerja.', errorMessages);
+        } catch (err) {
+            showFormAlert('Terjadi kesalahan jaringan saat menyimpan data kinerja.');
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        const removeBtn = e.target.closest('[data-remove-evidence]');
+        if (!removeBtn) return;
+
+        const documentId = removeBtn.dataset.removeEvidence;
         if (confirm('Apakah Anda yakin ingin menghapus dokumen ini?')) {
-            fetch('/sakip/evidence-documents/' + documentId, {
+            fetch('/sakip/evidence-documents/' + encodeURIComponent(documentId), {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json',
                     'Content-Type': 'application/json'
                 }
             })
@@ -424,16 +640,13 @@
                     alert('Gagal menghapus dokumen: ' + data.message);
                 }
             })
-            .catch(error => {
+            .catch(() => {
                 alert('Terjadi kesalahan saat menghapus dokumen');
             });
         }
-    }
+    });
 
-    // Trigger indicator preview if editing existing data
-    @if(isset($performanceData) && $performanceData->indicator_id)
-        document.getElementById('indicator_id').dispatchEvent(new Event('change'));
-    @endif
+    syncIndicatorDetails();
 </script>
 @endpush
 @endsection

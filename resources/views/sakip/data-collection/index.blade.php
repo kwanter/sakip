@@ -22,7 +22,7 @@
                     <i class="fas fa-file-excel"></i>
                     <span class="ms-1">Import Excel</span>
                 </a>
-                <button class="btn btn-secondary" data-onclick="exportData()">
+                <button type="button" class="btn btn-secondary" id="exportDataBtn">
                     <i class="fas fa-file-export"></i>
                     <span class="ms-1">Export</span>
                 </button>
@@ -47,18 +47,22 @@
                     <label class="form-label">Instansi</label>
                     <select name="instansi" class="form-select">
                         <option value="">Semua Instansi</option>
-                        @foreach($instansiList ?? [] as $instansi)
-                        <option value="{{ $instansi->id }}" {{ request('instansi') == $instansi->id ? 'selected' : '' }}>{{ $instansi->nama_instansi }}</option>
+                        @foreach($instansis ?? $instansiList ?? [] as $instansi)
+                        <option value="{{ $instansi->id }}" {{ (request('instansi') ?? request('instansi_id')) == $instansi->id ? 'selected' : '' }}>{{ $instansi->nama_instansi }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Status</label>
-                    <select name="status" class="form-select">
+                    <select name="validation_status" class="form-select">
+                        @php
+                            $selectedStatus = request('validation_status') ?? request('status');
+                        @endphp
                         <option value="">Semua Status</option>
-                        <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
-                        <option value="validated" {{ request('status') == 'validated' ? 'selected' : '' }}>Validated</option>
-                        <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
+                        <option value="draft" {{ $selectedStatus == 'draft' ? 'selected' : '' }}>Draft</option>
+                        <option value="submitted" {{ $selectedStatus == 'submitted' ? 'selected' : '' }}>Diajukan</option>
+                        <option value="validated" {{ $selectedStatus == 'validated' ? 'selected' : '' }}>Tervalidasi</option>
+                        <option value="rejected" {{ $selectedStatus == 'rejected' ? 'selected' : '' }}>Ditolak</option>
                     </select>
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
@@ -91,26 +95,35 @@
                     </thead>
                     <tbody>
                         @forelse(($performanceData ?? []) as $data)
+                        @php
+                            $targetValue = (float) ($data->getTarget()?->target_value ?? 0);
+                            $actualValue = (float) ($data->actual_value ?? 0);
+                            $achievement = $targetValue > 0 ? ($actualValue / $targetValue) * 100 : null;
+                        @endphp
                         <tr>
                             <td>
                                 <strong>{{ $data->indicator->name ?? '-' }}</strong>
                                 <br><small class="text-muted">{{ $data->indicator->code ?? '' }}</small>
                             </td>
                             <td>{{ $data->period ?? '-' }}</td>
-                            <td>{{ number_format($data->target ?? 0, 2) }}</td>
-                            <td>{{ number_format($data->actual ?? 0, 2) }}</td>
+                            <td>{{ $targetValue > 0 ? number_format($targetValue, 2) : '-' }}</td>
+                            <td>{{ number_format($actualValue, 2) }}</td>
                             <td>
-                                @php
-                                    $achievement = ($data->target ?? 0) > 0 ? (($data->actual ?? 0) / $data->target * 100) : 0;
-                                @endphp
+                                @if($achievement !== null)
                                 <span class="badge @if($achievement >= 100) badge-success @elseif($achievement >= 80) badge-primary @elseif($achievement >= 60) badge-warning @else badge-danger @endif">
                                     {{ number_format($achievement, 1) }}%
                                 </span>
+                                @else
+                                <span class="text-muted">-</span>
+                                @endif
                             </td>
-                            <td>{{ $data->instansi->nama_instansi ?? '-' }}</td>
+                            <td>{{ $data->instansi?->nama_instansi ?? $data->indicator?->instansi?->nama_instansi ?? '-' }}</td>
                             <td>
-                                <span class="badge @if($data->status === 'approved') badge-success @elseif($data->status === 'validated') badge-primary @else badge-warning @endif">
-                                    {{ ucfirst($data->status ?? 'pending') }}
+                                @php
+                                    $statusLabels = ['draft' => 'Draft', 'submitted' => 'Diajukan', 'validated' => 'Tervalidasi', 'rejected' => 'Ditolak'];
+                                @endphp
+                                <span class="badge @if($data->status === 'validated') badge-success @elseif($data->status === 'submitted') badge-primary @elseif($data->status === 'rejected') badge-danger @else badge-warning @endif">
+                                    {{ $statusLabels[$data->status] ?? ucfirst($data->status ?? 'draft') }}
                                 </span>
                             </td>
                             <td class="text-end">
@@ -151,8 +164,8 @@
 </div>
 
 <script nonce="{{ app()->bound('csp-nonce') ? app('csp-nonce') : '' }}">
-function exportData() {
-    alert('Fitur export akan ditambahkan segera');
-}
+document.getElementById('exportDataBtn')?.addEventListener('click', function() {
+    window.location.href = '{{ route('sakip.reports.index') }}';
+});
 </script>
 @endsection

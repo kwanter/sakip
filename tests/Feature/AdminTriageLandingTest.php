@@ -638,8 +638,8 @@ class AdminTriageLandingTest extends TestCase
         $this->assertSame($assessmentFigure, $this->renderedRowCount($assessmentTarget->getContent()));
     }
 
-    /** TC-055 / AC-038 — the accepted divergence D-S8: a figure with an empty cross-agency queue. */
-    public function test_cross_agency_verification_link_is_reachable_despite_the_empty_queue(): void
+    /** TC-055 / AC-038 (D-S8 resolved in Ticket-005): DataCollectionController@index now includes a cross-agency Super Admin branch, so the verification link renders the same submitted row counted by the cross-agency figure. */
+    public function test_cross_agency_verification_link_renders_matching_queue_for_super_admin(): void
     {
         $this->agencyWithSubmittedData(['2026-03']);
 
@@ -650,10 +650,10 @@ class AdminTriageLandingTest extends TestCase
         $href = $this->figureHref($content, 'verification');
         $this->assertStringContainsString('validation_status=submitted', $href);
 
-        $target = $this->get(parse_url($href, PHP_URL_PATH) ?: '/');
+        $target = $this->get($href);
 
-        $this->assertContains($target->getStatusCode(), [200, 302], 'the link never 404s or 500s');
-        $this->assertSame(0, $this->renderedRowCount($target->getContent()), 'D-S8: the target has no cross-agency branch');
+        $target->assertOk();
+        $this->assertSame(1, $this->renderedRowCount($target->getContent()), 'D-S8 resolved: cross-agency Super Admin sees the matching submitted row');
     }
 
     private function domainStatementsFor(User $viewer): int

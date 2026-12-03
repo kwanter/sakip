@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sakip;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
+use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Target;
@@ -89,13 +90,17 @@ class DataCollectionController extends Controller
 
         try {
             $user = Auth::user();
-            $instansiId = $user->instansi_id;
+            $isAdmin = $user->isAdmin();
+            $scopedInstansiId = $isAdmin
+                ? ($request->input('instansi') ?: $request->input('instansi_id') ?: null)
+                : $user->instansi_id;
+            $filterByInstansi = ! $isAdmin || $scopedInstansiId !== null;
             $currentYear = Carbon::now()->year;
 
             // Get indicators that need data collection
-            $query = PerformanceIndicator::where(
-                'instansi_id',
-                $instansiId,
+            $query = PerformanceIndicator::when(
+                $filterByInstansi,
+                fn ($q) => $q->where('instansi_id', $scopedInstansiId),
             )->with([
                 'targets' => function ($q) use ($currentYear) {
                     $q->where('year', $currentYear);
@@ -140,32 +145,47 @@ class DataCollectionController extends Controller
 
             // Get statistics
             $statistics = $this->getDataCollectionStatistics(
-                $instansiId,
+                $filterByInstansi ? $scopedInstansiId : null,
+                $filterByInstansi,
                 $currentYear,
             );
 
             // Get recent data entries
-            $recentEntries = PerformanceData::whereHas('indicator', function (
-                $q,
-            ) use ($instansiId) {
-                $q->where('instansi_id', $instansiId);
-            })
+            $recentEntries = PerformanceData::when(
+                $filterByInstansi,
+                fn ($q) => $q->whereHas('indicator', function (
+                    $iq,
+                ) use ($scopedInstansiId) {
+                    $iq->where('instansi_id', $scopedInstansiId);
+                }),
+            )
                 ->with(['indicator.instansi', 'creator'])
                 ->orderBy('created_at', 'desc')
                 ->limit(10)
                 ->get();
 
             // Get all performance data for the table
-            $performanceDataQuery = PerformanceData::whereHas(
-                'indicator',
-                function ($q) use ($instansiId) {
-                    $q->where('instansi_id', $instansiId);
-                },
-            )->with(['indicator.instansi']);
+            $performanceDataQuery = PerformanceData::when(
+                $filterByInstansi,
+                fn ($q) => $q->whereHas(
+                    'indicator',
+                    function ($iq) use ($scopedInstansiId) {
+                        $iq->where('instansi_id', $scopedInstansiId);
+                    },
+                ),
+            )->with(['indicator.instansi', 'indicator.targets', 'instansi']);
 
             // Apply filters
+            if ($request->filled('year')) {
+                $performanceDataQuery->whereYear('period', (int) $request->get('year'));
+            }
+
             if ($request->filled('period')) {
-                $performanceDataQuery->where('period', $request->get('period'));
+                $performanceDataQuery->where(
+                    'period',
+                    'like',
+                    $request->get('period').'%',
+                );
             }
 
             if ($request->filled('validation_status')) {
@@ -173,32 +193,43 @@ class DataCollectionController extends Controller
                     'status',
                     $request->get('validation_status'),
                 );
+            } elseif (in_array($request->get('status'), ['draft', 'submitted', 'validated', 'rejected'], true)) {
+                $performanceDataQuery->where('status', $request->get('status'));
             }
 
             $performanceData = $performanceDataQuery
                 ->orderBy('created_at', 'desc')
                 ->paginate(15);
 
-            // Get all instansi for filter dropdown (cached)
-            $instansis = $this->dropdownCache->getActiveInstansi();
+            // Get instansi options for filter dropdown
+            $instansis = $isAdmin
+                ? $this->dropdownCache->getActiveInstansi()
+                : Instansi::whereKey($user->instansi_id)->get();
+            $instansiList = $instansis;
 
             // Format stats for view
             $stats = [
                 'total_data' => $statistics['total_data_entries'],
-                'validated_data' => PerformanceData::whereHas(
-                    'indicator',
-                    function ($q) use ($instansiId) {
-                        $q->where('instansi_id', $instansiId);
-                    },
+                'validated_data' => PerformanceData::when(
+                    $filterByInstansi,
+                    fn ($q) => $q->whereHas(
+                        'indicator',
+                        function ($iq) use ($scopedInstansiId) {
+                            $iq->where('instansi_id', $scopedInstansiId);
+                        },
+                    ),
                 )
                     ->where('status', 'validated')
                     ->count(),
                 'pending_validation' => $statistics['pending_reviews'],
-                'needs_revision' => PerformanceData::whereHas(
-                    'indicator',
-                    function ($q) use ($instansiId) {
-                        $q->where('instansi_id', $instansiId);
-                    },
+                'needs_revision' => PerformanceData::when(
+                    $filterByInstansi,
+                    fn ($q) => $q->whereHas(
+                        'indicator',
+                        function ($iq) use ($scopedInstansiId) {
+                            $iq->where('instansi_id', $scopedInstansiId);
+                        },
+                    ),
                 )
                     ->where('status', 'rejected')
                     ->count(),
@@ -213,6 +244,7 @@ class DataCollectionController extends Controller
                     'currentYear',
                     'performanceData',
                     'instansis',
+                    'instansiList',
                     'stats',
                 ),
             );
@@ -237,61 +269,47 @@ class DataCollectionController extends Controller
 
         try {
             $user = Auth::user();
+            $isAdmin = $user->isAdmin();
             $currentYear = Carbon::now()->year;
 
-            // If indicator_id is provided in query params, get the indicator
-            if (! $indicator && $request->has('indicator_id')) {
-                $indicator = PerformanceIndicator::findOrFail(
-                    $request->indicator_id,
-                );
+            // If indicator_id is provided in query params, restrict non-admins to
+            // their own instansi before reading any indicator or target details.
+            if (! $indicator && $request->filled('indicator_id')) {
+                $indicator = PerformanceIndicator::with(['instansi', 'targets'])
+                    ->when(! $isAdmin, fn ($q) => $q->where('instansi_id', $user->instansi_id))
+                    ->findOrFail($request->input('indicator_id'));
             }
 
-            // If no indicator is specified, show indicator selection
-            if (! $indicator) {
-                $indicators = PerformanceIndicator::with([
-                    'instansi',
-                    'targets',
-                ])
-                    ->where(function ($query) use ($user) {
-                        $query
-                            ->where('is_mandatory', true)
-                            ->orWhere('instansi_id', $user->instansi_id);
-                    })
-                    ->orderBy('name')
-                    ->get();
-
-                // Get all instansi for dropdown (cached)
-                $instansis = $this->dropdownCache->getActiveInstansi();
-
-                return view(
-                    'sakip.data-collection.create',
-                    compact('indicators', 'instansis', 'currentYear'),
-                );
+            if ($indicator && ! $isAdmin && $indicator->instansi_id !== $user->instansi_id) {
+                abort(403);
             }
 
-            // Get targets for the current year
+            $indicators = PerformanceIndicator::with(['instansi', 'targets'])
+                ->when(! $isAdmin, fn ($q) => $q->where('instansi_id', $user->instansi_id))
+                ->orderBy('name')
+                ->get();
+
+            $instansis = $isAdmin
+                ? $this->dropdownCache->getActiveInstansi()
+                : Instansi::whereKey($user->instansi_id)->get();
+
+            $selectedIndicator = $indicator;
             $targets = $indicator
-                ->targets()
-                ->where('year', $currentYear)
-                ->orderBy('period')
-                ->get();
-
-            // Get existing performance data
+                ? $indicator->targets()->where('year', $currentYear)->orderBy('year')->get()
+                : collect();
             $existingData = $indicator
-                ->performanceData()
-                ->whereYear('period', $currentYear)
-                ->orderBy('period')
-                ->get();
-
-            // Get available periods based on frequency
-            $availablePeriods = $this->getAvailablePeriods(
-                $indicator->frequency,
-                $currentYear,
-            );
+                ? $indicator->performanceData()->whereYear('period', $currentYear)->orderBy('period')->get()
+                : collect();
+            $availablePeriods = $indicator
+                ? $this->getAvailablePeriods($indicator->frequency, $currentYear)
+                : [];
 
             return view(
                 'sakip.data-collection.create',
                 compact(
+                    'indicators',
+                    'instansis',
+                    'selectedIndicator',
                     'indicator',
                     'targets',
                     'existingData',
@@ -323,6 +341,9 @@ class DataCollectionController extends Controller
             'period' => 'required|date',
             'actual_value' => 'required|numeric',
             'target_value' => 'nullable|numeric',
+            'data_source' => 'nullable|string|max:255',
+            'collection_method' => 'nullable|string|max:100',
+            'action' => 'nullable|in:draft,submit',
             'evidence_files' => 'nullable|array|max:10',
             'evidence_files.*' => 'nullable|file|max:10240|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
             'notes' => 'nullable|string|max:1000',
@@ -364,6 +385,7 @@ class DataCollectionController extends Controller
             }
 
             $periodDate = $period->format('Y-m-d');
+            $status = $request->input('action') === 'submit' ? 'submitted' : 'draft';
 
             // A second submission for the same indicator+period is a conflict,
             // never an overwrite: the unique index settles the race, and
@@ -376,8 +398,12 @@ class DataCollectionController extends Controller
                 [
                     'instansi_id' => $indicator->instansi_id,
                     'actual_value' => $request->get('actual_value'),
+                    'data_source' => $request->input('data_source') ?? $indicator->data_source,
+                    'collection_method' => $request->input('collection_method') ?? $indicator->collection_method,
+                    'collected_at' => now(),
                     'notes' => $request->get('notes'),
-                    'status' => 'draft',
+                    'status' => $status,
+                    'submitted_at' => $status === 'submitted' ? now() : null,
                     'submitted_by' => $user->id,
                     'created_by' => $user->id,
                     'updated_by' => $user->id,
@@ -439,6 +465,7 @@ class DataCollectionController extends Controller
                 'message' => 'Data kinerja berhasil disimpan.',
                 'data' => [
                     'id' => $performanceData->id,
+                    'redirect' => route('sakip.data-collection.show', $performanceData),
                     'validation_errors' => $validationResult['errors'] ?? [],
                 ],
             ]);
@@ -1140,35 +1167,41 @@ class DataCollectionController extends Controller
     /**
      * Get data collection statistics
      */
-    private function getDataCollectionStatistics($instansiId, $year)
+    private function getDataCollectionStatistics(?string $instansiId, bool $filterByInstansi, int $year)
     {
-        $totalIndicators = PerformanceIndicator::where(
-            'instansi_id',
-            $instansiId,
+        $totalIndicators = PerformanceIndicator::when(
+            $filterByInstansi,
+            fn ($q) => $q->where('instansi_id', $instansiId),
         )->count();
 
-        $indicatorsWithData = PerformanceIndicator::where(
-            'instansi_id',
-            $instansiId,
+        $indicatorsWithData = PerformanceIndicator::when(
+            $filterByInstansi,
+            fn ($q) => $q->where('instansi_id', $instansiId),
         )
             ->whereHas('performanceData', function ($q) use ($year) {
                 $q->whereYear('period', $year);
             })
             ->count();
 
-        $totalDataEntries = PerformanceData::whereHas('indicator', function (
-            $q,
-        ) use ($instansiId) {
-            $q->where('instansi_id', $instansiId);
-        })
+        $totalDataEntries = PerformanceData::when(
+            $filterByInstansi,
+            fn ($q) => $q->whereHas('indicator', function (
+                $iq,
+            ) use ($instansiId) {
+                $iq->where('instansi_id', $instansiId);
+            }),
+        )
             ->whereYear('period', $year)
             ->count();
 
-        $pendingReviews = PerformanceData::whereHas('indicator', function (
-            $q,
-        ) use ($instansiId) {
-            $q->where('instansi_id', $instansiId);
-        })
+        $pendingReviews = PerformanceData::when(
+            $filterByInstansi,
+            fn ($q) => $q->whereHas('indicator', function (
+                $iq,
+            ) use ($instansiId) {
+                $iq->where('instansi_id', $instansiId);
+            }),
+        )
             ->whereYear('period', $year)
             ->where('status', 'submitted')
             ->count();
@@ -1204,15 +1237,18 @@ class DataCollectionController extends Controller
                     'local',
                 );
 
-                EvidenceDocument::create([
+                $document = new EvidenceDocument([
                     'performance_data_id' => $performanceData->id,
-                    'instansi_id' => $performanceData->instansi_id,
                     'file_name' => $file->getClientOriginalName(),
                     'file_path' => $path,
                     'file_size' => $file->getSize(),
                     'file_type' => $file->getClientMimeType(),
-                    'uploaded_by' => Auth::id(),
                 ]);
+                // Both instansi_id and uploaded_by are assigned server-side so
+                // tenant scoping and uploader attribution cannot be spoofed.
+                $document->instansi_id = $performanceData->instansi_id;
+                $document->uploaded_by = Auth::id();
+                $document->save();
             }
         }
     }
