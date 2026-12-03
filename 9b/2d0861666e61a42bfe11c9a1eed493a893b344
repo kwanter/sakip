@@ -1,0 +1,18 @@
+app/Policies/InstansiPolicy.php
+  h_00672522f4dbdd 12-13
+app/Policies/PerformanceIndicatorPolicy.php
+  h_00672522f4dbdd 34-35,46-48,59,70,96,107,118
+tests/Feature/IndicatorPolicyAndInstansiAccessTest.php
+  h_00672522f4dbdd 1-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9b2d0861666e61a42bfe11c9a1eed493a893b344",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
