@@ -1,0 +1,26 @@
+app/Http/Requests/Sakip/KegiatanFormRequest.php
+  h_00672522f4dbdd 36-40,46,67,69-70,74,78,81,108-114,132-134
+resources/views/layouts/modern.blade.php
+  h_00672522f4dbdd 80-83
+resources/views/sakip/kegiatan/create.blade.php
+  h_00672522f4dbdd 149,151
+resources/views/sakip/kegiatan/edit.blade.php
+  h_00672522f4dbdd 149,151,183-184,187-188
+resources/views/sakip/kegiatan/index.blade.php
+  h_00672522f4dbdd 63,65,115-116,119-120
+resources/views/sakip/kegiatan/show.blade.php
+  h_00672522f4dbdd 101-102,105-106,159-160,163-164
+tests/Feature/KegiatanWebFormFlowTest.php
+  h_00672522f4dbdd 1-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b3a69946384c2cd27c0dff35ef722618eef93f49",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
