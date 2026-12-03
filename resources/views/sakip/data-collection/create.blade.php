@@ -586,7 +586,7 @@
         formData.set('action', actionValue);
 
         try {
-            const response = await fetch(form.action, {
+            const response = await fetch(form.getAttribute('action'), {
                 method: 'POST',
                 headers: {
                     'Accept': 'application/json',
