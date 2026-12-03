@@ -146,8 +146,9 @@
                                     id="status" name="status" required>
                                 <option value="">Pilih Status</option>
                                 <option value="draft" {{ old('status', $kegiatan->status) == 'draft' ? 'selected' : '' }}>Draft</option>
-                                <option value="aktif" {{ old('status', $kegiatan->status) == 'aktif' ? 'selected' : '' }}>Aktif</option>
+                                <option value="berjalan" {{ old('status', $kegiatan->status) == 'berjalan' ? 'selected' : '' }}>Berjalan</option>
                                 <option value="selesai" {{ old('status', $kegiatan->status) == 'selesai' ? 'selected' : '' }}>Selesai</option>
+                                <option value="tunda" {{ old('status', $kegiatan->status) == 'tunda' ? 'selected' : '' }}>Ditunda</option>
                             </select>
                             @error('status')
                                 <div class="invalid-feedback">{{ $message }}</div>
@@ -179,10 +180,12 @@
                     <p class="mb-2"><strong>Program:</strong> {{ $kegiatan->program->nama_program }}</p>
                     <p class="mb-2"><strong>Anggaran:</strong> Rp {{ number_format($kegiatan->anggaran, 0, ',', '.') }}</p>
                     <p class="mb-2"><strong>Status:</strong>
-                        @if($kegiatan->status == 'aktif')
-                            <span class="badge badge-success">Aktif</span>
+                        @if($kegiatan->status == 'berjalan')
+                            <span class="badge badge-success">Berjalan</span>
                         @elseif($kegiatan->status == 'selesai')
                             <span class="badge badge-primary">Selesai</span>
+                        @elseif($kegiatan->status == 'tunda')
+                            <span class="badge badge-warning">Ditunda</span>
                         @else
                             <span class="badge badge-neutral">Draft</span>
                         @endif

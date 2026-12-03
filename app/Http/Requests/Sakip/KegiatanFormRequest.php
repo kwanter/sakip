@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Sakip;
 
-use App\Constants\Status;
 use App\Constants\ValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,13 +33,17 @@ class KegiatanFormRequest extends FormRequest
     public function rules(): array
     {
         $kegiatanId = $this->route('kegiatan')?->id;
-        $programId = $this->input('program_id');
+        $programRule = Rule::exists('programs', 'id');
+
+        if ($this->user() && ! $this->user()->isAdmin()) {
+            $programRule = $programRule->where('instansi_id', $this->user()->instansi_id);
+        }
 
         return [
             'program_id' => [
                 'required',
                 'string',
-                'exists:programs,id',
+                $programRule,
             ],
             'kode_kegiatan' => [
                 'required',
@@ -61,27 +64,21 @@ class KegiatanFormRequest extends FormRequest
             'status' => [
                 'required',
                 'string',
-                'in:'.Status::DRAFT.','.Status::ACTIVE.','.Status::COMPLETED,
+                Rule::in(['draft', 'berjalan', 'selesai', 'tunda']),
             ],
-            'target_anggaran' => [
-                'nullable',
+            'anggaran' => [
+                'required',
                 'numeric',
                 'min:0',
             ],
-            'realisasi_anggaran' => [
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-            'mulai' => [
+            'tanggal_mulai' => [
                 'nullable',
                 'date',
-                'before:selesai',
             ],
-            'selesai' => [
+            'tanggal_selesai' => [
                 'nullable',
                 'date',
-                'after:mulai',
+                'after_or_equal:tanggal_mulai',
             ],
             'penanggung_jawab' => [
                 'nullable',
@@ -108,15 +105,13 @@ class KegiatanFormRequest extends FormRequest
             'nama_kegiatan.max' => 'Nama kegiatan maksimal :max karakter.',
             'deskripsi.max' => 'Deskripsi maksimal :max karakter.',
             'status.required' => 'Status wajib dipilih.',
-            'status.in' => 'Status harus salah satu dari: draft, aktif, atau selesai.',
-            'target_anggaran.numeric' => 'Target anggaran harus berupa angka.',
-            'target_anggaran.min' => 'Target anggaran tidak boleh negatif.',
-            'realisasi_anggaran.numeric' => 'Realisasi anggaran harus berupa angka.',
-            'realisasi_anggaran.min' => 'Realisasi anggaran tidak boleh negatif.',
-            'mulai.date' => 'Tanggal mulai harus berupa tanggal yang valid.',
-            'mulai.before' => 'Tanggal mulai harus sebelum tanggal selesai.',
-            'selesai.date' => 'Tanggal selesai harus berupa tanggal yang valid.',
-            'selesai.after' => 'Tanggal selesai harus setelah tanggal mulai.',
+            'status.in' => 'Status harus salah satu dari: draft, berjalan, selesai, atau tunda.',
+            'anggaran.required' => 'Anggaran wajib diisi.',
+            'anggaran.numeric' => 'Anggaran harus berupa angka.',
+            'anggaran.min' => 'Anggaran tidak boleh negatif.',
+            'tanggal_mulai.date' => 'Tanggal mulai harus berupa tanggal yang valid.',
+            'tanggal_selesai.date' => 'Tanggal selesai harus berupa tanggal yang valid.',
+            'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
             'penanggung_jawab.max' => 'Nama penanggung jawab maksimal :max karakter.',
         ];
     }
@@ -134,10 +129,9 @@ class KegiatanFormRequest extends FormRequest
             'nama_kegiatan' => 'Nama Kegiatan',
             'deskripsi' => 'Deskripsi',
             'status' => 'Status',
-            'target_anggaran' => 'Target Anggaran',
-            'realisasi_anggaran' => 'Realisasi Anggaran',
-            'mulai' => 'Tanggal Mulai',
-            'selesai' => 'Tanggal Selesai',
+            'anggaran' => 'Anggaran',
+            'tanggal_mulai' => 'Tanggal Mulai',
+            'tanggal_selesai' => 'Tanggal Selesai',
             'penanggung_jawab' => 'Penanggung Jawab',
         ];
     }

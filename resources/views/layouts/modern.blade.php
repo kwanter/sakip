@@ -77,6 +77,10 @@
                         <span class="sidebar-link-icon"><i class="fas fa-layer-group"></i></span>
                         <span class="sidebar-link-text">Program</span>
                     </a>
+                    <a href="{{ route('sakip.kegiatan.index') }}" class="sidebar-link {{ request()->routeIs('sakip.kegiatan.*') ? 'active' : '' }}">
+                        <span class="sidebar-link-icon"><i class="fas fa-tasks"></i></span>
+                        <span class="sidebar-link-text">Kegiatan</span>
+                    </a>
                 </div>
                 @endif
 

@@ -60,8 +60,9 @@
                             <select id="status" name="status" class="form-control">
                                 <option value="">Semua Status</option>
                                 <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
-                                <option value="aktif" {{ request('status') == 'aktif' ? 'selected' : '' }}>Aktif</option>
+                                <option value="berjalan" {{ request('status') == 'berjalan' ? 'selected' : '' }}>Berjalan</option>
                                 <option value="selesai" {{ request('status') == 'selesai' ? 'selected' : '' }}>Selesai</option>
+                                <option value="tunda" {{ request('status') == 'tunda' ? 'selected' : '' }}>Ditunda</option>
                             </select>
                         </div>
                     </div>
@@ -111,10 +112,12 @@
                                 <strong>Rp {{ number_format($kegiatan->anggaran, 0, ',', '.') }}</strong>
                             </td>
                             <td>
-                                @if($kegiatan->status == 'aktif')
-                                    <span class="badge badge-success">Aktif</span>
+                                @if($kegiatan->status == 'berjalan')
+                                    <span class="badge badge-success">Berjalan</span>
                                 @elseif($kegiatan->status == 'selesai')
                                     <span class="badge badge-primary">Selesai</span>
+                                @elseif($kegiatan->status == 'tunda')
+                                    <span class="badge badge-warning">Ditunda</span>
                                 @else
                                     <span class="badge badge-neutral">Draft</span>
                                 @endif

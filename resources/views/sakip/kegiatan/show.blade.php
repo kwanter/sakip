@@ -98,10 +98,12 @@
                         <tr>
                             <th>Status</th>
                             <td>:
-                                @if($kegiatan->status == 'aktif')
-                                    <span class="badge badge-success">Aktif</span>
+                                @if($kegiatan->status == 'berjalan')
+                                    <span class="badge badge-success">Berjalan</span>
                                 @elseif($kegiatan->status == 'selesai')
                                     <span class="badge badge-primary">Selesai</span>
+                                @elseif($kegiatan->status == 'tunda')
+                                    <span class="badge badge-warning">Ditunda</span>
                                 @else
                                     <span class="badge badge-neutral">Draft</span>
                                 @endif
@@ -154,10 +156,12 @@
                     <div class="mb-3">
                         <small class="text-muted">Status Kegiatan</small>
                         <h4>
-                            @if($kegiatan->status == 'aktif')
-                                <span class="badge badge-success">Aktif</span>
+                            @if($kegiatan->status == 'berjalan')
+                                <span class="badge badge-success">Berjalan</span>
                             @elseif($kegiatan->status == 'selesai')
                                 <span class="badge badge-primary">Selesai</span>
+                            @elseif($kegiatan->status == 'tunda')
+                                <span class="badge badge-warning">Ditunda</span>
                             @else
                                 <span class="badge badge-neutral">Draft</span>
                             @endif

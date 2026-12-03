@@ -146,8 +146,9 @@
                                     id="status" name="status" required>
                                 <option value="">Pilih Status</option>
                                 <option value="draft" {{ old('status') == 'draft' ? 'selected' : '' }}>Draft</option>
-                                <option value="aktif" {{ old('status') == 'aktif' ? 'selected' : '' }}>Aktif</option>
+                                <option value="berjalan" {{ old('status') == 'berjalan' ? 'selected' : '' }}>Berjalan</option>
                                 <option value="selesai" {{ old('status') == 'selesai' ? 'selected' : '' }}>Selesai</option>
+                                <option value="tunda" {{ old('status') == 'tunda' ? 'selected' : '' }}>Ditunda</option>
                             </select>
                             @error('status')
                                 <div class="invalid-feedback">{{ $message }}</div>
