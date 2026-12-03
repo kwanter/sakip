@@ -501,32 +501,35 @@ class DataCollectionController extends Controller
                 'indicator.instansi',
                 'indicator.program',
                 'indicator.kegiatan',
+                'instansi',
                 'evidenceDocuments',
                 'creator',
                 'updater',
+                'submitter',
+                'validator',
             ]);
 
             $indicator = $performanceData->indicator;
             $currentYear = Carbon::parse($performanceData->period)->year;
 
-            // Get target for this period
-            $target = $indicator
-                ->targets()
-                ->where('year', $currentYear)
-                ->where(
-                    'period',
-                    '<=',
-                    Carbon::parse($performanceData->period)->format('Y-m-d'),
-                )
-                ->orderBy('period', 'desc')
-                ->first();
+            // Resolve target deterministically (matches PerformanceData::getTarget())
+            $target = $performanceData->getTarget()
+                ?? ($indicator
+                    ? $indicator->targets()
+                        ->where('year', $currentYear)
+                        ->orderByDesc('created_at')
+                        ->first()
+                    : null);
 
-            // Get validation history
-            $validationHistory = AuditLog::where('module', 'SAKIP')
-                ->where('description', 'like', '%'.$indicator->name.'%')
-                ->orderBy('created_at', 'desc')
-                ->limit(10)
-                ->get();
+            // Get validation history only when indicator name is present
+            $validationHistory = filled($indicator?->name)
+                ? AuditLog::where('module', 'SAKIP')
+                    ->where('instansi_id', $performanceData->instansi_id)
+                    ->where('description', 'like', '%'.$indicator->name.'%')
+                    ->orderBy('created_at', 'desc')
+                    ->limit(10)
+                    ->get()
+                : collect();
 
             $data = $performanceData;
 
@@ -559,24 +562,30 @@ class DataCollectionController extends Controller
         $this->authorize('update', $performanceData);
 
         try {
-            $performanceData->load(['indicator', 'evidenceDocuments']);
+            $performanceData->load(['indicator.instansi', 'instansi', 'evidenceDocuments']);
 
             $indicator = $performanceData->indicator;
             $currentYear = Carbon::parse($performanceData->period)->year;
 
-            // Get targets for the year
+            // Get targets for the year deterministically
             $targets = $indicator
-                ->targets()
-                ->where('year', $currentYear)
-                ->orderBy('period')
-                ->get();
+                ? $indicator->targets()
+                    ->where('year', $currentYear)
+                    ->orderBy('year')
+                    ->orderByDesc('created_at')
+                    ->get()
+                : collect();
+            $target = $targets->first();
+            $data = $performanceData;
 
             return view(
                 'sakip.data-collection.edit',
                 compact(
+                    'data',
                     'performanceData',
                     'indicator',
                     'targets',
+                    'target',
                     'currentYear',
                 ),
             );
@@ -600,10 +609,15 @@ class DataCollectionController extends Controller
         $validator = Validator::make($request->all(), [
             'actual_value' => 'required|numeric',
             'target_value' => 'nullable|numeric',
+            'data_source' => 'nullable|string|max:255',
+            'collection_method' => 'nullable|string|max:100',
+            'status' => 'nullable|in:draft,submitted',
             'evidence_files' => 'nullable|array|max:10',
             'evidence_files.*' => 'nullable|file|max:10240|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
             'existing_files' => 'nullable|array',
             'existing_files.*' => 'exists:evidence_documents,id',
+            'delete_evidence' => 'nullable|array',
+            'delete_evidence.*' => 'uuid',
             'notes' => 'nullable|string|max:1000',
         ]);
 
@@ -622,17 +636,31 @@ class DataCollectionController extends Controller
         try {
             $user = Auth::user();
             $oldValues = $performanceData->toArray();
+            $newStatus = $request->input('status') === 'submitted' ? 'submitted' : 'draft';
+
+            $updateAttributes = [
+                'actual_value' => $request->get('actual_value'),
+                'notes' => $request->get('notes'),
+                'status' => $newStatus,
+                'validation_notes' => null,
+                'updated_by' => $user->id,
+            ];
+
+            if ($request->exists('data_source')) {
+                $updateAttributes['data_source'] = $request->input('data_source');
+            }
+            if ($request->exists('collection_method')) {
+                $updateAttributes['collection_method'] = $request->input('collection_method');
+            }
+            if ($newStatus === 'submitted') {
+                $updateAttributes['submitted_at'] = $performanceData->submitted_at ?? now();
+                $updateAttributes['submitted_by'] = $user->id;
+            }
 
             // Update performance data. Only columns that exist on
             // performance_data are written; achievement is derived on read
             // (calculateAchievement()) rather than stored.
-            $performanceData->update([
-                'actual_value' => $request->get('actual_value'),
-                'notes' => $request->get('notes'),
-                'status' => 'draft',
-                'validation_notes' => null,
-                'updated_by' => $user->id,
-            ]);
+            $performanceData->update($updateAttributes);
 
             // Handle evidence files
             if ($request->hasFile('evidence_files')) {
@@ -648,6 +676,19 @@ class DataCollectionController extends Controller
                 $filesToDelete = $performanceData
                     ->evidenceDocuments()
                     ->whereNotIn('id', $existingFileIds)
+                    ->get();
+
+                foreach ($filesToDelete as $file) {
+                    $this->deleteEvidenceFile($file);
+                }
+            }
+
+            // Handle marked draft evidence deletions scoped strictly to this record
+            if ($request->filled('delete_evidence')) {
+                $filesToDelete = $performanceData
+                    ->evidenceDocuments()
+                    ->where('status', 'draft')
+                    ->whereIn('id', $request->input('delete_evidence'))
                     ->get();
 
                 foreach ($filesToDelete as $file) {
@@ -683,6 +724,8 @@ class DataCollectionController extends Controller
                 'success' => true,
                 'message' => 'Data kinerja berhasil diperbarui.',
                 'data' => [
+                    'id' => $performanceData->id,
+                    'redirect' => route('sakip.data-collection.show', $performanceData),
                     'validation_errors' => $validationResult['errors'] ?? [],
                 ],
             ]);
@@ -703,14 +746,14 @@ class DataCollectionController extends Controller
     /**
      * Delete performance data
      */
-    public function destroy(PerformanceData $performanceData)
+    public function destroy(Request $request, PerformanceData $performanceData)
     {
         $this->authorize('delete', $performanceData);
 
         DB::beginTransaction();
         try {
             $user = Auth::user();
-            $indicatorName = $performanceData->indicator->name;
+            $indicatorName = $performanceData->indicator?->name ?? '-';
             $oldValues = $performanceData->toArray();
 
             // Delete evidence files
@@ -734,21 +777,31 @@ class DataCollectionController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Data kinerja berhasil dihapus.',
-            ]);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Data kinerja berhasil dihapus.',
+                ]);
+            }
+
+            return redirect()
+                ->route('sakip.data-collection.index')
+                ->with('success', 'Data kinerja berhasil dihapus.');
         } catch (\Exception $e) {
             DB::rollBack();
             \Log::error('Delete performance data error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat menghapus data kinerja.',
-                ],
-                500,
-            );
+            if ($request->expectsJson()) {
+                return response()->json(
+                    [
+                        'success' => false,
+                        'message' => 'Terjadi kesalahan saat menghapus data kinerja.',
+                    ],
+                    500,
+                );
+            }
+
+            return back()->with('error', 'Terjadi kesalahan saat menghapus data kinerja.');
         }
     }
 

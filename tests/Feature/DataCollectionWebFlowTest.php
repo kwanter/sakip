@@ -187,6 +187,150 @@ class DataCollectionWebFlowTest extends TestCase
     }
 
     #[Test]
+    public function show_renders_real_columns_target_achievement_and_evidence_links(): void
+    {
+        Storage::fake('local');
+
+        Target::factory()->create([
+            'performance_indicator_id' => $this->indicatorA->id,
+            'year' => (int) date('Y'),
+            'target_value' => 100,
+        ]);
+
+        $row = PerformanceData::factory()->create([
+            'performance_indicator_id' => $this->indicatorA->id,
+            'instansi_id' => $this->instansiA->id,
+            'period' => date('Y').'-03-01',
+            'actual_value' => 80,
+            'status' => 'submitted',
+            'data_source' => 'Sistem Alpha',
+            'collection_method' => 'manual',
+            'submitted_by' => $this->collectorA->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+
+        Storage::disk('local')->put('evidence_documents/bukti-triwulan.pdf', 'PDF');
+        $evidence = new EvidenceDocument([
+            'performance_data_id' => $row->id,
+            'file_name' => 'bukti-triwulan.pdf',
+            'file_path' => 'evidence_documents/bukti-triwulan.pdf',
+            'file_size' => 2048,
+            'file_type' => 'application/pdf',
+        ]);
+        $evidence->instansi_id = $this->instansiA->id;
+        $evidence->uploaded_by = $this->collectorA->id;
+        $evidence->save();
+
+        $html = $this->actingAs($this->collectorA)
+            ->get(route('sakip.data-collection.show', $row))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('80.00', $html);
+        $this->assertStringContainsString('100.00', $html);
+        $this->assertStringContainsString('80.0%', $html);
+        $this->assertStringContainsString('bukti-triwulan.pdf', $html);
+        $this->assertStringContainsString(route('sakip.evidence.download', $evidence), $html);
+        $this->assertStringContainsString('Dinas Pendidikan Alpha', $html);
+    }
+
+    #[Test]
+    public function edit_renders_real_fields_and_update_persists_changes_and_deletes_marked_evidence(): void
+    {
+        Storage::fake('local');
+
+        Target::factory()->create([
+            'performance_indicator_id' => $this->indicatorA->id,
+            'year' => (int) date('Y'),
+            'target_value' => 100,
+        ]);
+
+        $row = PerformanceData::factory()->create([
+            'performance_indicator_id' => $this->indicatorA->id,
+            'instansi_id' => $this->instansiA->id,
+            'period' => date('Y').'-04-01',
+            'actual_value' => 80,
+            'status' => 'draft',
+            'data_source' => 'Sistem Alpha',
+            'collection_method' => 'manual',
+            'submitted_by' => $this->collectorA->id,
+            'created_by' => $this->collectorA->id,
+            'updated_by' => $this->collectorA->id,
+        ]);
+
+        Storage::disk('local')->put('evidence_documents/own-evidence.pdf', 'OWN');
+        $ownEvidence = new EvidenceDocument([
+            'performance_data_id' => $row->id,
+            'file_name' => 'own-evidence.pdf',
+            'file_path' => 'evidence_documents/own-evidence.pdf',
+            'file_size' => 1024,
+            'file_type' => 'application/pdf',
+        ]);
+        $ownEvidence->instansi_id = $this->instansiA->id;
+        $ownEvidence->uploaded_by = $this->collectorA->id;
+        $ownEvidence->save();
+
+        $foreignRow = PerformanceData::factory()->create([
+            'performance_indicator_id' => $this->indicatorB->id,
+            'instansi_id' => $this->instansiB->id,
+            'period' => date('Y').'-04-01',
+            'actual_value' => 50,
+            'submitted_by' => $this->superAdmin->id,
+            'created_by' => $this->superAdmin->id,
+        ]);
+        Storage::disk('local')->put('evidence_documents/foreign-evidence.pdf', 'FOREIGN');
+        $foreignEvidence = new EvidenceDocument([
+            'performance_data_id' => $foreignRow->id,
+            'file_name' => 'foreign-evidence.pdf',
+            'file_path' => 'evidence_documents/foreign-evidence.pdf',
+            'file_size' => 1024,
+            'file_type' => 'application/pdf',
+        ]);
+        $foreignEvidence->instansi_id = $this->instansiB->id;
+        $foreignEvidence->uploaded_by = $this->superAdmin->id;
+        $foreignEvidence->save();
+
+        $html = $this->actingAs($this->collectorA)
+            ->get(route('sakip.data-collection.edit', $row))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertSame(80.0, (float) $this->fieldValue($html, '//input[@name="actual_value"]'));
+        $this->assertStringContainsString('Dinas Pendidikan Alpha', $html);
+        $this->assertStringContainsString('own-evidence.pdf', $html);
+        $this->assertStringContainsString('fetch(', $html);
+        $this->assertStringNotContainsString('data-onclick="removeEvidence', $html);
+
+        $response = $this->actingAs($this->collectorA)
+            ->put(route('sakip.data-collection.update', $row), [
+                'actual_value' => 92,
+                'status' => 'submitted',
+                'notes' => 'Koreksi data',
+                'delete_evidence' => [$ownEvidence->id, $foreignEvidence->id],
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $response->assertJsonPath('data.redirect', route('sakip.data-collection.show', $row));
+
+        $fresh = $row->fresh();
+        $this->assertSame(92.0, (float) $fresh->actual_value);
+        $this->assertSame('submitted', $fresh->status);
+        $this->assertSame('Koreksi data', $fresh->notes);
+        $this->assertNotNull($fresh->submitted_at);
+
+        $this->assertSoftDeleted('evidence_documents', ['id' => $ownEvidence->id]);
+        Storage::disk('local')->assertMissing($ownEvidence->file_path);
+
+        $this->assertDatabaseHas('evidence_documents', [
+            'id' => $foreignEvidence->id,
+            'deleted_at' => null,
+        ]);
+        Storage::disk('local')->assertExists($foreignEvidence->file_path);
+    }
+
+    #[Test]
     public function create_form_renders_store_compatible_field_names_and_fetch_handler(): void
     {
         $html = $this->actingAs($this->collectorA)

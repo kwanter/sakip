@@ -21,11 +21,19 @@
     </div>
 
     <!-- Alert Section -->
+    <div id="formAlert" class="d-none mb-3"></div>
+
+    @php
+        $record = $data ?? $performanceData;
+        $recordInstansiName = $record->instansi?->nama_instansi ?? $indicator?->instansi?->nama_instansi ?? '-';
+        $referenceTarget = $target?->target_value ?? '';
+        $selectedMethod = old('collection_method', $record->collection_method ?? $indicator?->collection_method ?? '');
+    @endphp
 
     <!-- Form Card -->
     <div class="card">
         <div class="card-body">
-            <form action="{{ route('sakip.data-collection.update', $data) }}" method="POST" enctype="multipart/form-data" id="dataCollectionForm">
+            <form action="{{ route('sakip.data-collection.update', $record) }}" method="POST" enctype="multipart/form-data" id="dataCollectionForm">
                 @csrf
                 @method('PUT')
 
@@ -39,51 +47,34 @@
                         <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="indicator_id" class="form-label">Indikator Kinerja</label>
-                                <select name="indicator_id" id="indicator_id" required class="form-select" disabled>
-                                    <option value="{{ $data->indicator_id }}">{{ $data->indicator->name }}</option>
+                                <select id="indicator_id" class="form-select" disabled>
+                                    <option value="{{ $record->performance_indicator_id }}">{{ $indicator?->code }} - {{ $indicator?->name ?? '-' }}</option>
                                 </select>
-                                <input type="hidden" name="indicator_id" value="{{ $data->indicator_id }}">
+                                <input type="hidden" name="indicator_id" value="{{ $record->performance_indicator_id }}">
                                 <div class="form-text">Indikator tidak dapat diubah setelah data dibuat</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
                                 <label for="instansi_id" class="form-label">Instansi</label>
-                                <select name="instansi_id" id="instansi_id" required class="form-select" disabled>
-                                    <option value="{{ $data->instansi_id }}">{{ $data->instansi->name }}</option>
+                                <select id="instansi_id" class="form-select" disabled>
+                                    <option value="{{ $record->instansi_id }}">{{ $recordInstansiName }}</option>
                                 </select>
-                                <input type="hidden" name="instansi_id" value="{{ $data->instansi_id }}">
+                                <input type="hidden" name="instansi_id" value="{{ $record->instansi_id }}">
                                 <div class="form-text">Instansi tidak dapat diubah setelah data dibuat</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="year" class="form-label">Tahun <span class="text-danger">*</span></label>
-                                <select name="year" id="year" required class="form-select @error('year') is-invalid @enderror">
-                                    @for($y = date('Y') - 2; $y <= date('Y') + 2; $y++)
-                                        <option value="{{ $y }}" {{ old('year', $data->year) == $y ? 'selected' : '' }}>{{ $y }}</option>
-                                    @endfor
-                                </select>
-                                @error('year')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <label for="year" class="form-label">Tahun</label>
+                                <input type="text" id="year" class="form-control" value="{{ $currentYear ?? \Carbon\Carbon::parse($record->period)->year }}" readonly>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="period" class="form-label">Periode <span class="text-danger">*</span></label>
-                                <select name="period" id="period" required class="form-select @error('period') is-invalid @enderror">
-                                    <option value="">Pilih Periode</option>
-                                    <option value="triwulan-1" {{ old('period', $data->period) == 'triwulan-1' ? 'selected' : '' }}>Triwulan I (Januari - Maret)</option>
-                                    <option value="triwulan-2" {{ old('period', $data->period) == 'triwulan-2' ? 'selected' : '' }}>Triwulan II (April - Juni)</option>
-                                    <option value="triwulan-3" {{ old('period', $data->period) == 'triwulan-3' ? 'selected' : '' }}>Triwulan III (Juli - September)</option>
-                                    <option value="triwulan-4" {{ old('period', $data->period) == 'triwulan-4' ? 'selected' : '' }}>Triwulan IV (Oktober - Desember)</option>
-                                    <option value="bulanan" {{ old('period', $data->period) == 'bulanan' ? 'selected' : '' }}>Bulanan</option>
-                                    <option value="tahunan" {{ old('period', $data->period) == 'tahunan' ? 'selected' : '' }}>Tahunan</option>
-                                </select>
-                                @error('period')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <label for="period" class="form-label">Periode</label>
+                                <input type="text" id="period" class="form-control" value="{{ $record->period }}" readonly>
+                                <input type="hidden" name="period" value="{{ $record->period }}">
                             </div>
                         </div>
                     </div>
@@ -98,26 +89,23 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="value" class="form-label">Nilai Capaian <span class="text-danger">*</span></label>
-                                <input type="number" name="value" id="value" step="0.01" value="{{ old('value', $data->value) }}" required class="form-control @error('value') is-invalid @enderror" placeholder="Masukkan nilai capaian">
-                                @error('value')
+                                <label for="actual_value" class="form-label">Nilai Capaian <span class="text-danger">*</span></label>
+                                <input type="number" name="actual_value" id="actual_value" step="0.01" value="{{ old('actual_value', $record->actual_value) }}" required class="form-control @error('actual_value') is-invalid @enderror" placeholder="Masukkan nilai capaian">
+                                @error('actual_value')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="target" class="form-label">Target <span class="text-danger">*</span></label>
-                                <input type="number" name="target" id="target" step="0.01" value="{{ old('target', $data->target) }}" required class="form-control @error('target') is-invalid @enderror" placeholder="Masukkan target kinerja">
-                                @error('target')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
+                                <label for="target_reference" class="form-label">Target Tahunan (Referensi)</label>
+                                <input type="number" id="target_reference" step="0.01" value="{{ $referenceTarget }}" readonly class="form-control" placeholder="Target indikator pada tahun berjalan">
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="data_source" class="form-label">Sumber Data <span class="text-danger">*</span></label>
-                                <input type="text" name="data_source" id="data_source" value="{{ old('data_source', $data->data_source) }}" required class="form-control @error('data_source') is-invalid @enderror" placeholder="Contoh: Sistem Informasi, Laporan">
+                                <label for="data_source" class="form-label">Sumber Data</label>
+                                <input type="text" name="data_source" id="data_source" value="{{ old('data_source', $record->data_source ?? $indicator?->data_source ?? '') }}" class="form-control @error('data_source') is-invalid @enderror" placeholder="Contoh: Sistem Informasi, Laporan">
                                 @error('data_source')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -125,13 +113,15 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
-                                <label for="collection_method" class="form-label">Metode Pengumpulan <span class="text-danger">*</span></label>
-                                <select name="collection_method" id="collection_method" required class="form-select @error('collection_method') is-invalid @enderror">
+                                <label for="collection_method" class="form-label">Metode Pengumpulan</label>
+                                <select name="collection_method" id="collection_method" class="form-select @error('collection_method') is-invalid @enderror">
                                     <option value="">Pilih Metode</option>
-                                    <option value="manual" {{ old('collection_method', $data->collection_method) == 'manual' ? 'selected' : '' }}>Manual</option>
-                                    <option value="automated" {{ old('collection_method', $data->collection_method) == 'automated' ? 'selected' : '' }}>Otomatis</option>
-                                    <option value="survey" {{ old('collection_method', $data->collection_method) == 'survey' ? 'selected' : '' }}>Survey</option>
-                                    <option value="interview" {{ old('collection_method', $data->collection_method) == 'interview' ? 'selected' : '' }}>Wawancara</option>
+                                    <option value="manual" {{ $selectedMethod == 'manual' ? 'selected' : '' }}>Manual</option>
+                                    <option value="automated" {{ $selectedMethod == 'automated' ? 'selected' : '' }}>Otomatis</option>
+                                    <option value="survey" {{ $selectedMethod == 'survey' ? 'selected' : '' }}>Survei</option>
+                                    <option value="interview" {{ $selectedMethod == 'interview' ? 'selected' : '' }}>Wawancara</option>
+                                    <option value="observation" {{ $selectedMethod == 'observation' ? 'selected' : '' }}>Observasi</option>
+                                    <option value="document_review" {{ $selectedMethod == 'document_review' ? 'selected' : '' }}>Telaah Dokumen</option>
                                 </select>
                                 @error('collection_method')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -141,7 +131,7 @@
                         <div class="col-12">
                             <div class="form-group mb-0">
                                 <label for="notes" class="form-label">Catatan</label>
-                                <textarea name="notes" id="notes" rows="3" class="form-control @error('notes') is-invalid @enderror" placeholder="Tambahkan catatan atau keterangan tambahan">{{ old('notes', $data->notes) }}</textarea>
+                                <textarea name="notes" id="notes" rows="3" class="form-control @error('notes') is-invalid @enderror" placeholder="Tambahkan catatan atau keterangan tambahan">{{ old('notes', $record->notes) }}</textarea>
                                 @error('notes')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -158,24 +148,26 @@
                     </div>
 
                     <!-- Existing Evidence -->
-                    @if($data->evidence->count() > 0)
+                    @if($record->evidenceDocuments->count() > 0)
                     <div class="mb-3">
                         <h6 class="form-label">Dokumen yang sudah diunggah:</h6>
                         <div class="row">
-                            @foreach($data->evidence as $evidence)
+                            @foreach($record->evidenceDocuments as $evidence)
                             <div class="col-md-6 col-lg-4 mb-2">
                                 <div class="card mb-0">
                                     <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
                                         <div class="d-flex align-items-center">
                                             <i class="fas fa-file-alt text-muted me-2"></i>
                                             <div>
-                                                <div class="small fw-bold">{{ $evidence->filename }}</div>
-                                                <small class="text-muted">{{ number_format($evidence->file_size / 1024, 2) }} KB</small>
+                                                <div class="small fw-bold">{{ $evidence->file_name }}</div>
+                                                <small class="text-muted">{{ number_format(($evidence->file_size ?? 0) / 1024, 2) }} KB</small>
                                             </div>
                                         </div>
-                                        <button type="button" class="btn btn-sm btn-outline-danger" data-onclick="removeEvidence({{ $evidence->id }}, this)">
+                                        @if($evidence->status === 'draft')
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-evidence="{{ $evidence->id }}">
                                             <i class="fas fa-trash"></i>
                                         </button>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -195,7 +187,7 @@
                                 <i class="fas fa-folder-open"></i>
                                 <span class="ms-1">Pilih File</span>
                             </label>
-                            <p class="upload-hint">PDF, Excel, Word, Gambar (Maks. 5MB per file)</p>
+                            <p class="upload-hint">PDF, Excel, Word, Gambar (Maks. 10MB per file)</p>
                         </div>
                     </div>
 
@@ -205,7 +197,7 @@
 
                 <!-- Form Actions -->
                 <div class="form-actions">
-                    <a href="{{ route('sakip.data-collection.index') }}" class="btn btn-outline-secondary">
+                    <a href="{{ route('sakip.data-collection.show', $record) }}" class="btn btn-outline-secondary">
                         <i class="fas fa-times"></i>
                         <span class="ms-1">Batal</span>
                     </a>
@@ -214,7 +206,7 @@
                             <i class="fas fa-save"></i>
                             <span class="ms-1">Simpan Draft</span>
                         </button>
-                        <button type="submit" name="status" value="pending" class="btn btn-primary">
+                        <button type="submit" name="status" value="submitted" class="btn btn-primary">
                             <i class="fas fa-paper-plane"></i>
                             <span class="ms-1">Kirim Validasi</span>
                         </button>
@@ -334,19 +326,94 @@
         document.getElementById('evidence_files').dispatchEvent(new Event('change'));
     });
 
-    function removeEvidence(evidenceId, button) {
+    const form = document.getElementById('dataCollectionForm');
+    const formAlert = document.getElementById('formAlert');
+    let submittedStatus = 'draft';
+
+    form.querySelectorAll('button[type="submit"][name="status"]').forEach((btn) => {
+        btn.addEventListener('click', function() {
+            submittedStatus = this.value;
+        });
+    });
+
+    function showFormAlert(message, messages = []) {
+        while (formAlert.firstChild) {
+            formAlert.removeChild(formAlert.firstChild);
+        }
+        formAlert.className = 'alert alert-danger mb-3';
+        formAlert.setAttribute('role', 'alert');
+
+        const title = document.createElement('div');
+        title.className = 'fw-bold';
+        title.textContent = message;
+        formAlert.appendChild(title);
+
+        if (messages.length > 0) {
+            const list = document.createElement('ul');
+            list.className = 'mb-0 mt-1';
+            messages.forEach((msg) => {
+                const li = document.createElement('li');
+                li.textContent = msg;
+                list.appendChild(li);
+            });
+            formAlert.appendChild(list);
+        }
+    }
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const statusValue = (e.submitter && e.submitter.value) ? e.submitter.value : submittedStatus;
+        formData.set('status', statusValue);
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+            const payload = await response.json();
+
+            if (response.ok && payload.success) {
+                const targetUrl = (payload.data && payload.data.redirect)
+                    ? payload.data.redirect
+                    : '{{ route('sakip.data-collection.show', $record) }}';
+                window.location.href = targetUrl;
+                return;
+            }
+
+            const errorMessages = [];
+            if (payload.errors) {
+                Object.values(payload.errors).forEach((items) => {
+                    if (Array.isArray(items)) {
+                        items.forEach((msg) => errorMessages.push(msg));
+                    }
+                });
+            }
+            showFormAlert(payload.message || 'Terjadi kesalahan saat memperbarui data kinerja.', errorMessages);
+        } catch (err) {
+            showFormAlert('Terjadi kesalahan jaringan saat memperbarui data kinerja.');
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        const removeBtn = e.target.closest('[data-remove-evidence]');
+        if (!removeBtn) return;
+
+        const evidenceId = removeBtn.dataset.removeEvidence;
         if (confirm('Apakah Anda yakin ingin menghapus dokumen ini?')) {
-            // Create hidden input to mark for deletion
             const input = document.createElement('input');
             input.type = 'hidden';
             input.name = 'delete_evidence[]';
             input.value = evidenceId;
-            document.getElementById('dataCollectionForm').appendChild(input);
+            form.appendChild(input);
 
-            // Remove from UI
-            button.closest('.col-md-6').remove();
+            removeBtn.closest('.col-md-6')?.remove();
         }
-    }
+    });
 </script>
 @endpush
 @endsection

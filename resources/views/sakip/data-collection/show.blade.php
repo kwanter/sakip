@@ -21,13 +21,16 @@
     </div>
 
     <!-- Action Buttons -->
-    <div class="d-flex align-items-center gap-2 mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        @can('update', $data)
         <a href="{{ route('sakip.data-collection.edit', $data) }}" class="btn btn-secondary btn-sm">
             <i class="fas fa-edit"></i>
             <span class="ms-1">Edit</span>
         </a>
+        @endcan
 
-        @if($data->status == 'pending')
+        @if($data->status === 'submitted')
+        @can('validate', $data)
         <form action="{{ route('sakip.data-collection.validate', $data) }}" method="POST" class="d-inline">
             @csrf
             <button type="submit" class="btn btn-primary btn-sm">
@@ -35,16 +38,21 @@
                 <span class="ms-1">Validasi</span>
             </button>
         </form>
+        @endcan
 
-        <form action="{{ route('sakip.data-collection.reject', $data) }}" method="POST" class="d-inline">
+        @can('reject', $data)
+        <form action="{{ route('sakip.data-collection.reject', $data) }}" method="POST" class="d-inline-flex align-items-center gap-1">
             @csrf
+            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Alasan penolakan" required maxlength="1000">
             <button type="submit" class="btn btn-outline-danger btn-sm">
                 <i class="fas fa-times"></i>
                 <span class="ms-1">Tolak</span>
             </button>
         </form>
+        @endcan
         @endif
 
+        @can('delete', $data)
         <form action="{{ route('sakip.data-collection.destroy', $data) }}" method="POST" class="d-inline" data-confirm="Apakah Anda yakin ingin menghapus data ini?">
             @csrf
             @method('DELETE')
@@ -53,7 +61,16 @@
                 <span class="ms-1">Hapus</span>
             </button>
         </form>
+        @endcan
     </div>
+
+    @php
+        $targetValue = (float) ($target?->target_value ?? 0);
+        $actualValue = (float) ($data->actual_value ?? 0);
+        $achievement = $targetValue > 0 ? ($actualValue / $targetValue) * 100 : null;
+        $instansiName = $data->instansi?->nama_instansi ?? $indicator?->instansi?->nama_instansi ?? '-';
+        $statusLabels = ['draft' => 'Draft', 'submitted' => 'Diajukan', 'validated' => 'Tervalidasi', 'rejected' => 'Ditolak'];
+    @endphp
 
     <!-- Basic Information -->
     <div class="modern-card mb-4">
@@ -64,24 +81,24 @@
             <div class="row g-4">
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Indikator Kinerja</div>
-                    <p class="fw-bold mb-1">{{ $data->indicator->name }}</p>
-                    <small class="text-muted">{{ $data->indicator->code }}</small>
+                    <p class="fw-bold mb-1">{{ $indicator?->name ?? '-' }}</p>
+                    <small class="text-muted">{{ $indicator?->code ?? '-' }}</small>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Instansi</div>
-                    <p class="fw-bold mb-0">{{ $data->instansi->name }}</p>
+                    <p class="fw-bold mb-0">{{ $instansiName }}</p>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Periode</div>
-                    <p class="fw-bold mb-0">{{ $data->period }} {{ $data->year }}</p>
+                    <p class="fw-bold mb-0">{{ $data->period ?? '-' }}</p>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Status Validasi</div>
-                    <span class="badge {{ $data->status == 'validated' ? 'badge-success' : ($data->status == 'pending' ? 'badge-warning' : 'badge-danger') }}">
-                        {{ ucfirst($data->status) }}
+                    <span class="badge {{ $data->status === 'validated' ? 'badge-success' : ($data->status === 'submitted' ? 'badge-primary' : ($data->status === 'rejected' ? 'badge-danger' : 'badge-warning')) }}">
+                        {{ $statusLabels[$data->status] ?? ucfirst($data->status ?? 'draft') }}
                     </span>
                 </div>
             </div>
@@ -97,19 +114,19 @@
             <div class="row g-4">
                 <div class="col-md-4">
                     <div class="stat-label mb-1">Nilai Kinerja</div>
-                    <p class="stat-value">{{ number_format($data->value, 2) }}</p>
+                    <p class="stat-value">{{ number_format($actualValue, 2) }}</p>
                 </div>
 
                 <div class="col-md-4">
                     <div class="stat-label mb-1">Target</div>
-                    <p class="stat-value">{{ number_format($data->target, 2) }}</p>
+                    <p class="stat-value">{{ $targetValue > 0 ? number_format($targetValue, 2) : '-' }}</p>
                 </div>
 
                 <div class="col-md-4">
                     <div class="stat-label mb-1">Pencapaian</div>
-                    <p class="stat-value {{ ($data->target > 0 ? ($data->value / $data->target * 100) : 0) >= 100 ? 'text-success' : 'text-danger' }}">
-                        @if($data->target > 0)
-                            {{ number_format(($data->value / $data->target) * 100, 1) }}%
+                    <p class="stat-value {{ ($achievement ?? 0) >= 100 ? 'text-success' : 'text-danger' }}">
+                        @if($achievement !== null)
+                            {{ number_format($achievement, 1) }}%
                         @else
                             -
                         @endif
@@ -118,12 +135,12 @@
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Sumber Data</div>
-                    <p class="mb-0">{{ $data->data_source }}</p>
+                    <p class="mb-0">{{ $data->data_source ?? $indicator?->data_source ?? '-' }}</p>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Metode Pengumpulan</div>
-                    <p class="mb-0">{{ ucfirst(str_replace('_', ' ', $data->collection_method)) }}</p>
+                    <p class="mb-0">{{ ucfirst(str_replace('_', ' ', $data->collection_method ?? $indicator?->collection_method ?? '-')) }}</p>
                 </div>
             </div>
 
@@ -137,21 +154,21 @@
     </div>
 
     <!-- Evidence Documents -->
-    @if($data->evidence->count() > 0)
+    @if($data->evidenceDocuments->count() > 0)
     <div class="modern-card mb-4">
         <div class="card-header">
             <h6 class="card-title mb-0">Dokumen Bukti</h6>
         </div>
         <div class="card-body">
             <div class="row g-3">
-                @foreach($data->evidence as $evidence)
+                @foreach($data->evidenceDocuments as $evidence)
                 <div class="col-md-6 col-lg-4">
                     <div class="p-3 rounded border h-100">
                         <div class="d-flex align-items-center mb-3">
                             <i class="fas fa-file-alt fa-2x text-muted me-3"></i>
                             <div>
-                                <p class="mb-0 fw-bold">{{ $evidence->filename }}</p>
-                                <small class="text-muted">{{ number_format($evidence->file_size / 1024, 2) }} KB</small>
+                                <p class="mb-0 fw-bold">{{ $evidence->file_name }}</p>
+                                <small class="text-muted">{{ number_format(($evidence->file_size ?? 0) / 1024, 2) }} KB</small>
                             </div>
                         </div>
                         <div class="d-flex align-items-center gap-2">
@@ -182,7 +199,7 @@
             <div class="row g-4">
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Divalidasi oleh</div>
-                    <p class="mb-0">{{ $data->validatedBy->name }}</p>
+                    <p class="mb-0">{{ $data->validator?->name ?? '-' }}</p>
                 </div>
 
                 <div class="col-md-6">
@@ -210,23 +227,23 @@
             <div class="row g-4">
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Dibuat oleh</div>
-                    <p class="mb-0">{{ $data->createdBy->name }}</p>
+                    <p class="mb-0">{{ $data->creator?->name ?? '-' }}</p>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Tanggal Dibuat</div>
-                    <p class="mb-0">{{ $data->created_at->format('d F Y H:i') }}</p>
+                    <p class="mb-0">{{ $data->created_at?->format('d F Y H:i') ?? '-' }}</p>
                 </div>
 
                 @if($data->updated_at != $data->created_at)
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Terakhir Diperbarui oleh</div>
-                    <p class="mb-0">{{ $data->updatedBy ? $data->updatedBy->name : '-' }}</p>
+                    <p class="mb-0">{{ $data->updater?->name ?? '-' }}</p>
                 </div>
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Tanggal Diperbarui</div>
-                    <p class="mb-0">{{ $data->updated_at->format('d F Y H:i') }}</p>
+                    <p class="mb-0">{{ $data->updated_at?->format('d F Y H:i') ?? '-' }}</p>
                 </div>
                 @endif
             </div>
