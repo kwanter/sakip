@@ -69,9 +69,13 @@
                         <tr>
                             <th>Sasaran Strategis</th>
                             <td>:
-                                <a href="{{ route('sakip.sasaran-strategis.show', $kegiatan->program->sasaranStrategis) }}">
-                                    {{ $kegiatan->program->sasaranStrategis->nama_strategis }}
-                                </a>
+                                @if($kegiatan->program->sasaranStrategis)
+                                    <a href="{{ route('sakip.sasaran-strategis.show', $kegiatan->program->sasaranStrategis) }}">
+                                        {{ $kegiatan->program->sasaranStrategis->nama_strategis }}
+                                    </a>
+                                @else
+                                    -
+                                @endif
                             </td>
                         </tr>
                         @endif

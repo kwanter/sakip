@@ -56,10 +56,14 @@
 
                         <dt class="col-sm-4">Sasaran Strategis</dt>
                         <dd class="col-sm-8">
-                            <a href="{{ route('sakip.sasaran-strategis.show', $program->sasaranStrategis) }}" class="text-decoration-none">
-                                <i class="fas fa-bullseye me-1"></i>
-                                {{ $program->sasaranStrategis->nama_strategis }}
-                            </a>
+                            @if($program->sasaranStrategis)
+                                <a href="{{ route('sakip.sasaran-strategis.show', $program->sasaranStrategis) }}" class="text-decoration-none">
+                                    <i class="fas fa-bullseye me-1"></i>
+                                    {{ $program->sasaranStrategis->nama_strategis }}
+                                </a>
+                            @else
+                                -
+                            @endif
                         </dd>
 
                         <dt class="col-sm-4">Deskripsi</dt>
