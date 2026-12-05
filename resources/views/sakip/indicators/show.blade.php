@@ -71,7 +71,7 @@
 
                 <div class="col-md-6">
                     <div class="stat-label mb-1">Frekuensi Pengukuran</div>
-                    <p class="mb-0">{{ ucfirst($indicator->frequency) }}</p>
+                    <p class="mb-0">{{ $indicator->frequency_label }}</p>
                 </div>
             </div>
 

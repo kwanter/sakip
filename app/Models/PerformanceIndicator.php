@@ -282,4 +282,18 @@ class PerformanceIndicator extends Model
     {
         return number_format($this->weight, 2).'%';
     }
+
+    /**
+     * Frequency label in Bahasa Indonesia.
+     *
+     * Views used ucfirst() on the stored enum, so the UI read "Quarterly"
+     * (F-10). Unmapped values render as stored rather than blank.
+     */
+    public function getFrequencyLabelAttribute(): string
+    {
+        $stored = (string) $this->frequency;
+        $labels = (array) config('sakip.frequency_labels', []);
+
+        return $labels[$stored] ?? $stored;
+    }
 }

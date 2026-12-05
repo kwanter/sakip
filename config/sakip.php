@@ -11,6 +11,22 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Measurement Frequency Labels
+    |--------------------------------------------------------------------------
+    |
+    | The frequency enum is stored in English (monthly, quarterly, semester,
+    | annual). Every user-facing surface shows the Indonesian label.
+    |
+    */
+    'frequency_labels' => [
+        'monthly' => 'Bulanan',
+        'quarterly' => 'Triwulanan',
+        'semester' => 'Semesteran',
+        'annual' => 'Tahunan',
+    ],
+
     'performance' => [
         /*
          |--------------------------------------------------------------------------

@@ -131,11 +131,11 @@
             </div>
             <div class="info-item">
                 <span class="info-label">Terdaftar Sejak</span>
-                <span class="info-value">{{ $user->created_at->format('d M Y') }}</span>
+                <span class="info-value">{{ $user->created_at?->format('d/m/Y') ?? '-' }}</span>
             </div>
             <div class="info-item">
-                <span class="info-label">Terakhir Login</span>
-                <span class="info-value">{{ optional($user->last_login_at)->format('d M Y, H:i') ?? '—' }}</span>
+                <span class="info-label">Terakhir Diperbarui</span>
+                <span class="info-value">{{ $user->updated_at?->format('d/m/Y') ?? '-' }}</span>
             </div>
         </div>
     </div>

@@ -114,7 +114,7 @@
                                 </span>
                             </td>
                             <td>{{ $indicator->measurement_unit }}</td>
-                            <td>{{ ucfirst($indicator->frequency) }}</td>
+                            <td>{{ $indicator->frequency_label }}</td>
                             <td>{{ $indicator->instansi->nama_instansi ?? '-' }}</td>
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
