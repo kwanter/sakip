@@ -272,11 +272,9 @@ class Report extends Model
     }
 
     /**
-     * Get the reporting year derived from the stored period.
-     *
-     * The reports table has no `year` column; the list used to render it
-     * anyway and always showed a dash (F-09). Every supported period form
-     * (YYYY, YYYY-Qn, YYYY-MM, YYYY-MM-DD) begins with the year.
+     * The reports table has no `year` column. Every supported period form
+     * (YYYY, YYYY-Qn, YYYY-MM, YYYY-MM-DD) begins with the year; anything
+     * else renders as "-".
      */
     public function getReportingYearAttribute(): string
     {
