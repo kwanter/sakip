@@ -1,0 +1,20 @@
+tests/Feature/ReportYearDisplayTest.php
+  s_9b998aed4a2b95::t_f5ce3f0304dcde 31,42,60-63,69,71,75,77,80-87,92-93
+  s_9b998aed4a2b95::t_61c153635a990e 1-30,32-41,43-59,64-68,70,72-74,76,78-79,88-91,94-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "951b79c71afea4b1f607da05a1acc40db06412b5",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
