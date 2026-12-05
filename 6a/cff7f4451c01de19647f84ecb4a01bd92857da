@@ -1,0 +1,19 @@
+tests/Feature/ModernLayoutSidebarLayoutTest.php
+  s_9b998aed4a2b95::t_115864f96bdbe2 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6acff7f4451c01de19647f84ecb4a01bd92857da",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
