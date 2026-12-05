@@ -1,0 +1,29 @@
+tests/Feature/EvidenceAuthorizationTest.php
+  s_9b998aed4a2b95::t_2b28c53622b126 1-143
+  s_9b998aed4a2b95::t_77f869602c99ca 144
+tests/Feature/SakipPolicyAbilityMatrixTest.php
+  s_9b998aed4a2b95::t_1bbd889122d62f 1-28,30-48,52-58,60-72,74,76-79,81-111,113,115-121,125-127,131,133-134,136-143,146-202
+  s_9b998aed4a2b95::t_13dc315400fc95 29,49-51,59,73,75,80,112,114,122-124,128-130,132,135,144-145
+  s_9b998aed4a2b95::t_c62c15f1e3f351 203-205
+app/Support/SakipAuthority.php
+  s_9b998aed4a2b95::t_4bc167c13a4552 1-131
+tests/Unit/SakipAuthorityTest.php
+  s_9b998aed4a2b95::t_3adabcac497047 1-111
+  s_9b998aed4a2b95::t_bafcfc22770557 112-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2919c06d1ec447a2cd0bf056f13cbbbf8cc0f670",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
