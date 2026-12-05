@@ -1,0 +1,18 @@
+app/Models/PerformanceData.php
+  h_00672522f4dbdd 236-238
+app/Models/PerformanceIndicator.php
+  h_00672522f4dbdd 287-288
+app/Models/Report.php
+  h_00672522f4dbdd 275-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1075cf05408e8a299acd0ef70364af7605bc952c",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
