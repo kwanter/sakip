@@ -28,6 +28,12 @@
             <i class="fas fa-edit"></i>
             <span class="ms-1">Edit</span>
         </a>
+        @if($data->evidenceDocuments->isNotEmpty())
+        <a href="{{ route('sakip.data-collection.edit', $data) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-paperclip"></i>
+            <span class="ms-1">Kelola Bukti</span>
+        </a>
+        @endif
         @endif
 
         @if($data->status === 'submitted')
