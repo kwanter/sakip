@@ -243,6 +243,37 @@ class PerformanceData extends Model
     }
 
     /**
+     * RISK-001: the creator or submitter may pull a submitted record back
+     * before validation. Controllers check this outside Gate as well,
+     * because Gate::before lets Super Admin skip the policy.
+     */
+    public function canBeWithdrawnBy(User $user): bool
+    {
+        return $this->status === 'submitted'
+            && ($this->created_by === $user->id || $this->submitted_by === $user->id);
+    }
+
+    /**
+     * Compare-and-set on `submitted`, so a validation that lands between
+     * the authorization check and this write keeps its outcome.
+     * submitted_at and submitted_by keep the last submission; the next
+     * submit() overwrites them.
+     */
+    public function withdraw(): bool
+    {
+        $affected = static::withoutGlobalScopes()
+            ->whereKey($this->getKey())
+            ->where('status', 'submitted')
+            ->update(['status' => 'draft', 'updated_by' => auth()->id()]);
+
+        if ($affected === 1) {
+            $this->status = 'draft';
+        }
+
+        return $affected === 1;
+    }
+
+    /**
      * Get the target for this performance data.
      */
     public function getTarget()

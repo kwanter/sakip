@@ -140,8 +140,8 @@ class PermissionManagementController extends Controller
         'delete',
         'restore',
         'forceDelete',
-        // Policy ability names consumed by Blade @can directives
-        // (sakip/reports, sakip/audit, sakip/data-collection,
+        // Policy ability names consumed by Blade @can directives and
+        // authorize() calls (sakip/reports, sakip/audit, sakip/data-collection,
         // sakip/assessments views): same name-match risk as the list above
         'approve',
         'download',
@@ -151,6 +151,7 @@ class PermissionManagementController extends Controller
         'submitForReview',
         'validate',
         'viewCompliance',
+        'withdraw',
     ];
 
     public function __construct()

@@ -1010,6 +1010,44 @@ class DataCollectionController extends Controller
     }
 
     /**
+     * RISK-001: the owner pulls a submitted record back to draft before
+     * validation. The owner and status rule runs outside Gate so the Super
+     * Admin bypass cannot withdraw someone else's record.
+     */
+    public function withdraw(Request $request, PerformanceData $performanceData)
+    {
+        abort_unless(
+            $performanceData->canBeWithdrawnBy($request->user()),
+            403,
+            'Hanya pemilik data yang dapat menarik data berstatus diajukan.',
+        );
+
+        $this->authorize('withdraw', $performanceData);
+
+        $withdrawn = DB::transaction(function () use ($request, $performanceData) {
+            if (! $performanceData->withdraw()) {
+                return false;
+            }
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'instansi_id' => $performanceData->instansi_id,
+                'action' => 'WITHDRAW',
+                'module' => 'SAKIP',
+                'description' => 'Menarik data kinerja untuk indikator: '.($performanceData->indicator?->name ?? $performanceData->id),
+                'old_values' => ['status' => 'submitted'],
+                'new_values' => ['status' => 'draft'],
+            ]);
+
+            return true;
+        });
+
+        abort_unless($withdrawn, 403, 'Hanya data berstatus diajukan yang dapat ditarik.');
+
+        return back()->with('success', 'Data kinerja ditarik kembali ke draf.');
+    }
+
+    /**
      * Show the bulk CSV import form.
      */
     public function showImportForm()

@@ -37,6 +37,17 @@
         @endif
 
         @if($data->status === 'submitted')
+        {{-- Owner check on purpose, not @can: Gate::before would hand the action to Super Admin for someone else's record. --}}
+        @if($data->canBeWithdrawnBy(Auth::user()))
+        <form action="{{ route('sakip.data-collection.withdraw', $data) }}" method="POST" class="d-inline" data-confirm="Tarik data ini kembali ke draf?">
+            @csrf
+            <button type="submit" class="btn btn-outline-warning btn-sm">
+                <i class="fas fa-undo"></i>
+                <span class="ms-1">Tarik</span>
+            </button>
+        </form>
+        @endif
+
         @can('validate', $data)
         <form action="{{ route('sakip.data-collection.validate-record', $data) }}" method="POST" class="d-inline">
             @csrf

@@ -74,6 +74,11 @@ class PerformanceDataPolicy
         return $this->isReviewer($user, $performanceData);
     }
 
+    public function withdraw(User $user, PerformanceData $performanceData)
+    {
+        return $performanceData->canBeWithdrawnBy($user);
+    }
+
     private function isReviewer(User $user, PerformanceData $performanceData): bool
     {
         if (! $this->sameTenant($user, $performanceData->instansi_id)) {

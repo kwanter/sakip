@@ -210,6 +210,10 @@ Route::prefix('sakip')
                 DataCollectionController::class,
                 'reject',
             ])->name('sakip.data-collection.reject');
+            Route::post('/{performanceData}/withdraw', [
+                DataCollectionController::class,
+                'withdraw',
+            ])->name('sakip.data-collection.withdraw');
         });
 
         // Assessments
