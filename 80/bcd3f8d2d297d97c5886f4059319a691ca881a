@@ -1,0 +1,14 @@
+tests/Feature/LabelLocalizationTest.php
+  h_00672522f4dbdd 9,25-26,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "80bcd3f8d2d297d97c5886f4059319a691ca881a",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
