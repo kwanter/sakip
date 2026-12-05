@@ -149,6 +149,7 @@
         <div class="settings-body">
             <form method="POST" action="{{ route('settings.password.update') }}">
                 @csrf
+                @method('PUT')
 
                 <div class="form-row">
                     <div class="form-group">

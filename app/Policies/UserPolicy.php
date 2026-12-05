@@ -171,6 +171,19 @@ class UserPolicy
     }
 
     /**
+     * Determine whether the user may change this account's own password.
+     *
+     * AccountSettingsController::updatePassword() authorizes this ability
+     * before writing. It was never defined, so the self-service password form
+     * answered 403 for every user once the form's method was fixed (F-06).
+     * Only the account owner may change their own password.
+     */
+    public function updatePassword(User $user, User $model): bool
+    {
+        return $user->id === $model->id;
+    }
+
+    /**
      * Determine whether the user can access the admin dashboard.
      */
     public function accessDashboard(User $user): bool
