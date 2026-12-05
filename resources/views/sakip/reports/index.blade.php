@@ -108,9 +108,15 @@
                                 'word', 'doc', 'docx' => 'word',
                                 default => 'pdf',
                             };
-                            $downloadHref = filled($report->file_path)
+                            // Reading a report must never generate one. A stored
+                            // artifact downloads; otherwise the row offers an
+                            // explicitly labelled generation action.
+                            $hasArtifact = filled($report->file_path);
+                            $downloadHref = $hasArtifact
                                 ? route('sakip.reports.download', $report)
                                 : route('sakip.reports.export', ['report' => $report, 'format' => $fallbackFormat]);
+                            $downloadTitle = $hasArtifact ? 'Unduh' : 'Buat berkas';
+                            $downloadIcon = $hasArtifact ? 'fa-download' : 'fa-file-export';
                         @endphp
                         <tr>
                             <td>
@@ -137,8 +143,8 @@
                                     <a href="{{ route('sakip.reports.show', $report) }}" class="btn btn-outline-primary" title="Lihat">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <a href="{{ $downloadHref }}" class="btn btn-outline-primary" title="Unduh">
-                                        <i class="fas fa-download"></i>
+                                    <a href="{{ $downloadHref }}" class="btn btn-outline-primary" title="{{ $downloadTitle }}">
+                                        <i class="fas {{ $downloadIcon }}"></i>
                                     </a>
                                     @if($report->status !== 'approved')
                                     @can('approve', $report)

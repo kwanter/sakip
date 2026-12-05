@@ -36,12 +36,29 @@
                     <i class="fas fa-arrow-left"></i>
                     <span class="ms-1">Kembali</span>
                 </a>
-                @can('export', $report)
-                <a href="{{ route('sakip.reports.export', ['report' => $report, 'format' => 'pdf']) }}" class="btn btn-primary">
-                    <i class="fas fa-file-pdf"></i>
-                    <span class="ms-1">Unduh PDF</span>
+                @php
+                    $storedFormat = match (strtolower((string) ($report->file_format ?? 'pdf'))) {
+                        'excel', 'xlsx', 'xls' => 'excel',
+                        'word', 'doc', 'docx' => 'word',
+                        default => 'pdf',
+                    };
+                    $formatLabels = ['pdf' => 'PDF', 'excel' => 'Excel', 'word' => 'Word'];
+                @endphp
+                @if(filled($report->file_path))
+                @can('download', $report)
+                <a href="{{ route('sakip.reports.download', $report) }}" class="btn btn-primary">
+                    <i class="fas fa-download"></i>
+                    <span class="ms-1">Unduh {{ $formatLabels[$storedFormat] }}</span>
                 </a>
                 @endcan
+                @else
+                @can('export', $report)
+                <a href="{{ route('sakip.reports.export', ['report' => $report, 'format' => $storedFormat]) }}" class="btn btn-primary">
+                    <i class="fas fa-file-export"></i>
+                    <span class="ms-1">Buat Berkas {{ $formatLabels[$storedFormat] }}</span>
+                </a>
+                @endcan
+                @endif
             </div>
         </div>
     </div>
