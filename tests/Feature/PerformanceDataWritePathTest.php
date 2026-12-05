@@ -127,7 +127,7 @@ class PerformanceDataWritePathTest extends TestCase
     #[Test]
     public function update_writes_back_without_a_500(): void
     {
-        $row = PerformanceData::factory()->create([
+        $row = PerformanceData::factory()->draft()->create([
             'performance_indicator_id' => $this->indicator->id,
             'instansi_id' => $this->instansi->id,
             'created_by' => $this->user->id,

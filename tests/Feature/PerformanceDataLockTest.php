@@ -1,0 +1,207 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Instansi;
+use App\Models\PerformanceData;
+use App\Models\PerformanceIndicator;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Target;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * REGRESSION (ego-browser QA 2026-12-04, F-02): a submitted record could still
+ * be edited through the update endpoint because PerformanceDataPolicy::update()
+ * checked role and tenant only. CONTEXT.md "Status Dapat Edit" restricts edits
+ * to draft and rejected; the guard must hold for Super Admin too, so it sits
+ * outside Gate (spec-evidence-integrity-locking §4.2 step 4). The edit form
+ * follows §4.6: a locked record redirects to its read-only detail page for
+ * every actor, and the detail page omits the edit action by status.
+ */
+class PerformanceDataLockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected $seed = false;
+
+    private Instansi $instansi;
+
+    private User $collector;
+
+    private User $superAdmin;
+
+    private PerformanceIndicator $indicator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach ([
+            'view-performance-data',
+            'view-data-collection-forms',
+            'enter-and-submit-data-records',
+            'edit-own-data-submissions',
+        ] as $name) {
+            Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+        }
+
+        $this->instansi = Instansi::factory()->create(['kode_instansi' => 'INST-LOCK']);
+
+        $this->collector = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->collector->assignRole(Role::firstOrCreate(['name' => 'Data Collector'], ['guard_name' => 'web']));
+        $this->collector->givePermissionTo([
+            'view-performance-data',
+            'view-data-collection-forms',
+            'enter-and-submit-data-records',
+            'edit-own-data-submissions',
+        ]);
+
+        $this->superAdmin = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => null,
+        ]);
+        $this->superAdmin->assignRole(Role::firstOrCreate(['name' => 'Super Admin'], ['guard_name' => 'web']));
+
+        $this->indicator = PerformanceIndicator::factory()->create([
+            'instansi_id' => $this->instansi->id,
+            'frequency' => 'monthly',
+        ]);
+    }
+
+    private function makeRecord(string $status): PerformanceData
+    {
+        Target::factory()->create([
+            'performance_indicator_id' => $this->indicator->id,
+            'year' => (int) date('Y'),
+            'target_value' => 100,
+        ]);
+
+        return PerformanceData::factory()->create([
+            'performance_indicator_id' => $this->indicator->id,
+            'instansi_id' => $this->instansi->id,
+            'period' => date('Y').'-02-01',
+            'actual_value' => 55,
+            'status' => $status,
+            'created_by' => $this->collector->id,
+            'submitted_by' => $this->collector->id,
+        ]);
+    }
+
+    public static function editableStatusProvider(): array
+    {
+        return [
+            'draft stays editable' => ['draft'],
+            'rejected stays editable' => ['rejected'],
+        ];
+    }
+
+    public static function lockedStatusProvider(): array
+    {
+        return [
+            'submitted is locked' => ['submitted'],
+            'validated is locked' => ['validated'],
+            'approved is locked' => ['approved'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('editableStatusProvider')]
+    public function a_collector_can_still_update_an_editable_record(string $status): void
+    {
+        $record = $this->makeRecord($status);
+
+        $this->actingAs($this->collector)
+            ->put(route('sakip.data-collection.update', $record), [
+                'actual_value' => 66,
+                'notes' => 'Koreksi',
+            ])
+            ->assertOk();
+
+        $this->assertSame(66.0, (float) $record->fresh()->actual_value);
+    }
+
+    #[Test]
+    #[DataProvider('lockedStatusProvider')]
+    public function a_collector_cannot_update_a_locked_record(string $status): void
+    {
+        $record = $this->makeRecord($status);
+
+        $this->actingAs($this->collector)
+            ->put(route('sakip.data-collection.update', $record), [
+                'actual_value' => 99,
+                'notes' => 'Harusnya ditolak',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(55.0, (float) $record->fresh()->actual_value);
+    }
+
+    #[Test]
+    #[DataProvider('lockedStatusProvider')]
+    public function a_super_admin_cannot_update_a_locked_record(string $status): void
+    {
+        $record = $this->makeRecord($status);
+
+        $this->actingAs($this->superAdmin)
+            ->put(route('sakip.data-collection.update', $record), [
+                'actual_value' => 99,
+                'notes' => 'Bypass attempt',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(55.0, (float) $record->fresh()->actual_value);
+    }
+
+    #[Test]
+    public function the_edit_form_redirects_to_the_read_only_detail_page_for_a_locked_record(): void
+    {
+        $record = $this->makeRecord('submitted');
+
+        $this->actingAs($this->collector)
+            ->get(route('sakip.data-collection.edit', $record))
+            ->assertRedirect(route('sakip.data-collection.show', $record));
+    }
+
+    #[Test]
+    #[DataProvider('lockedStatusProvider')]
+    public function a_super_admin_is_also_redirected_from_the_edit_form_of_a_locked_record(string $status): void
+    {
+        $record = $this->makeRecord($status);
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('sakip.data-collection.edit', $record))
+            ->assertRedirect(route('sakip.data-collection.show', $record));
+    }
+
+    #[Test]
+    public function the_detail_page_omits_the_edit_action_for_a_locked_record_even_for_super_admin(): void
+    {
+        $record = $this->makeRecord('submitted');
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('sakip.data-collection.show', $record))
+            ->assertOk()
+            ->assertSee('Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.')
+            ->assertDontSee(route('sakip.data-collection.edit', $record), false);
+    }
+
+    #[Test]
+    public function the_detail_page_keeps_the_edit_action_for_an_editable_record_for_super_admin(): void
+    {
+        $record = $this->makeRecord('draft');
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('sakip.data-collection.show', $record))
+            ->assertOk()
+            ->assertDontSee('Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.')
+            ->assertSee(route('sakip.data-collection.edit', $record), false);
+    }
+}

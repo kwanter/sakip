@@ -560,6 +560,15 @@ class DataCollectionController extends Controller
      */
     public function edit(PerformanceData $performanceData)
     {
+        $this->authorize('view', $performanceData);
+
+        // A locked record never renders an editable form, not even for Super
+        // Admin whose Gate::before bypass skips the policy. The detail page is
+        // the read-only presentation (spec-evidence-integrity-locking §4.6).
+        if (! $performanceData->isEditable()) {
+            return redirect()->route('sakip.data-collection.show', $performanceData);
+        }
+
         $this->authorize('update', $performanceData);
 
         try {
@@ -605,6 +614,14 @@ class DataCollectionController extends Controller
      */
     public function update(Request $request, PerformanceData $performanceData)
     {
+        // CONTEXT.md "Status Dapat Edit": submitted, validated, and approved
+        // records are read-only. Checked here, outside Gate, so the Super Admin
+        // bypass in AppServiceProvider cannot reach the write path
+        // (spec-evidence-integrity-locking §4.2 step 4).
+        if (! $performanceData->isEditable()) {
+            abort(403, 'Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.');
+        }
+
         $this->authorize('update', $performanceData);
 
         $validator = Validator::make($request->all(), [

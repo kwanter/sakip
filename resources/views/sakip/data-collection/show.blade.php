@@ -22,12 +22,13 @@
 
     <!-- Action Buttons -->
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-        @can('update', $data)
+        {{-- The status check leads: the Super Admin Gate::before bypass still passes can() on a locked record. --}}
+        @if($data->isEditable() && Auth::user()->can('update', $data))
         <a href="{{ route('sakip.data-collection.edit', $data) }}" class="btn btn-secondary btn-sm">
             <i class="fas fa-edit"></i>
             <span class="ms-1">Edit</span>
         </a>
-        @endcan
+        @endif
 
         @if($data->status === 'submitted')
         @can('validate', $data)
@@ -100,6 +101,10 @@
                     <span class="badge {{ $data->status === 'validated' ? 'badge-success' : ($data->status === 'submitted' ? 'badge-primary' : ($data->status === 'rejected' ? 'badge-danger' : 'badge-warning')) }}">
                         {{ $statusLabels[$data->status] ?? ucfirst($data->status ?? 'draft') }}
                     </span>
+                    {{-- A plain element, not .alert: the layout script auto-hides .alert after 5 s. --}}
+                    @unless($data->isEditable())
+                    <small class="d-block text-muted mt-1" role="note">Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.</small>
+                    @endunless
                 </div>
             </div>
         </div>

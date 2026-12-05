@@ -233,6 +233,16 @@ class PerformanceData extends Model
     }
 
     /**
+     * Check if the record may still be edited. CONTEXT.md "Status Dapat
+     * Edit": only draft and rejected records are writable; submitted,
+     * validated, and approved data are read-only for every actor.
+     */
+    public function isEditable(): bool
+    {
+        return in_array($this->status, ['draft', 'rejected'], true);
+    }
+
+    /**
      * Get the target for this performance data.
      */
     public function getTarget()
