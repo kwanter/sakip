@@ -1,0 +1,14 @@
+docs/ARCHITECTURE.md
+  h_00672522f4dbdd 4,97,142,145,269,275-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "80a7f62e719c87b2647da46c0aaddc3cab504cd4",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
