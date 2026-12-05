@@ -1,0 +1,19 @@
+tests/Feature/ReportExportIsReadOnlyTest.php
+  s_9b998aed4a2b95::t_11ecdaae18568f 1-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b8309be67aa590359f4e2762f19424f0e87bdf85",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
