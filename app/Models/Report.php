@@ -272,6 +272,20 @@ class Report extends Model
     }
 
     /**
+     * Get the reporting year derived from the stored period.
+     *
+     * The reports table has no `year` column; the list used to render it
+     * anyway and always showed a dash (F-09). Every supported period form
+     * (YYYY, YYYY-Qn, YYYY-MM, YYYY-MM-DD) begins with the year.
+     */
+    public function getReportingYearAttribute(): string
+    {
+        $period = trim((string) $this->period);
+
+        return preg_match('/^(\d{4})/', $period, $matches) === 1 ? $matches[1] : '-';
+    }
+
+    /**
      * Get the report type in readable format.
      */
     public function getTypeDisplayAttribute()

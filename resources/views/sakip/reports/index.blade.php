@@ -129,7 +129,7 @@
                             </td>
                             <td>{{ $report->instansi->nama_instansi ?? '-' }}</td>
                             <td>{{ ucfirst($report->period ?? '-') }}</td>
-                            <td>{{ $report->year ?? '-' }}</td>
+                            <td>{{ $report->reporting_year }}</td>
                             <td>
                                 <span class="badge @if($report->status === 'approved') badge-success @elseif($report->status === 'submitted') badge-primary @else badge-neutral @endif">
                                     {{ ucfirst(str_replace('_', ' ', $report->status ?? 'draft')) }}
