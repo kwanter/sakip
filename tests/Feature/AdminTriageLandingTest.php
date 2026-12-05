@@ -340,7 +340,8 @@ class AdminTriageLandingTest extends TestCase
     /** TC-050 / finding C-1 — the layout shell keeps its own copy, outside the asserted region. */
     public function test_layout_shell_copy_is_untouched_and_sits_outside_the_region(): void
     {
-        // A Super Admin also satisfies `@can('manage-sakip')`, so the shell's own sidebar section renders.
+        // A Super Admin satisfies every sidebar gate, so the shell's own
+        // sidebar section renders (F-05: the gates are per link now).
         $content = $this->actingAs($this->superAdminViewer())
             ->get(route('admin.dashboard'))
             ->getContent();

@@ -84,13 +84,15 @@
                 </div>
                 @endif
 
-                @can('manage-sakip')
                 <div class="sidebar-section">
                     <div class="sidebar-section-title">Manajemen Kinerja</div>
+                    @can('viewAny', App\Models\PerformanceIndicator::class)
                     <a href="{{ route('sakip.indicators.index') }}" class="sidebar-link {{ request()->routeIs('sakip.indicators.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-chart-line"></i></span>
                         <span class="sidebar-link-text">Indikator Kinerja</span>
                     </a>
+                    @endcan
+                    @can('viewAny', App\Models\PerformanceData::class)
                     <a href="{{ route('sakip.data-collection.index') }}" class="sidebar-link {{ request()->routeIs('sakip.data-collection.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-database"></i></span>
                         <span class="sidebar-link-text">Pengumpulan Data</span>
@@ -98,26 +100,33 @@
                         <span class="sidebar-link-badge">{{ $pendingDataCount }}</span>
                         @endif
                     </a>
+                    @endcan
+                    {{-- Context link: it only renders on the indicator page, and sakip.targets.index authorizes the same indicator view, so it needs no separate gate. --}}
                     @if(request()->routeIs('sakip.indicators.show'))
                     <a href="{{ route('sakip.targets.index', request()->route('indicator')) }}" class="sidebar-link {{ request()->routeIs('sakip.targets.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-bullseye"></i></span>
                         <span class="sidebar-link-text">Target Kinerja</span>
                     </a>
                     @endif
+                    @can('viewAny', App\Models\Assessment::class)
                     <a href="{{ route('sakip.assessments.index') }}" class="sidebar-link {{ request()->routeIs('sakip.assessments.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-clipboard-check"></i></span>
                         <span class="sidebar-link-text">Penilaian</span>
                     </a>
+                    @endcan
+                    @can('viewAny', App\Models\Report::class)
                     <a href="{{ route('sakip.reports.index') }}" class="sidebar-link {{ request()->routeIs('sakip.reports.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-file-alt"></i></span>
                         <span class="sidebar-link-text">Laporan</span>
                     </a>
+                    @endcan
+                    @can('viewAny', App\Models\AuditLog::class)
                     <a href="{{ route('sakip.audit.index') }}" class="sidebar-link {{ request()->routeIs('sakip.audit.*') ? 'active' : '' }}">
                         <span class="sidebar-link-icon"><i class="fas fa-history"></i></span>
                         <span class="sidebar-link-text">Audit Trail</span>
                     </a>
+                    @endcan
                 </div>
-                @endcan
 
                 @can('manage-users')
                 <div class="sidebar-section">

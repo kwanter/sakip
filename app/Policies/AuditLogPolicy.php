@@ -37,7 +37,9 @@ class AuditLogPolicy
             return true;
         }
 
-        return $user->hasPermissionTo('view-audit-trails');
+        // The sidebar evaluates this gate on every page, so it must fail
+        // closed on a missing permission row instead of throwing.
+        return $user->can('view-audit-trails');
     }
 
     /**

@@ -14,16 +14,16 @@ use Tests\TestCase;
  * be minted by a Super Admin (or historically by a delegated manager) and
  * exchanged for unsupervised authority.
  *
- * This is the ALT-101 drift guard: it scans app/ and routes/ for ability
- * literals (hasPermissionTo / hasPermission / hasAnyPermission / Gate::define
- * / can: middleware / ->can()) and asserts the reserved union covers them.
- * When this test fails, extend
+ * This is the ALT-101 drift guard: it scans app/, routes/ and resources/views/
+ * for ability literals (hasPermissionTo / hasPermission / hasAnyPermission /
+ * Gate::define / can: middleware / ->can() / Blade @can, @cannot, @canany) and
+ * asserts the reserved union covers them. When this test fails, extend
  * PermissionManagementController::RESERVED_POLICY_PERMISSION_NAMES with the
  * reported names and cite the consuming file in the constant docblock.
  */
 class ReservedPermissionVocabularyTest extends TestCase
 {
-    private const SCAN_DIRECTORIES = ['app/Policies', 'app/Providers', 'app/Http/Controllers', 'app/Http/Requests'];
+    private const SCAN_DIRECTORIES = ['app/Policies', 'app/Providers', 'app/Http/Controllers', 'app/Http/Requests', 'resources/views'];
 
     private const SCAN_FILES = ['routes/web.php', 'routes/web_sakip.php', 'routes/api.php', 'routes/console.php'];
 
@@ -68,7 +68,9 @@ class ReservedPermissionVocabularyTest extends TestCase
             "|hasPermission\\('([^']+)'\\)".                 // hasPermission('x')
             "|Gate::define\\('([^']+)'".                     // Gate::define('x', ...)
             "|->can\\('([^']+)'".                            // $user->can('x')
-            "|['\"]can:([a-zA-Z0-9\\-\\.]+)['\"]/";          // middleware('can:x')
+            "|['\"]can:([a-zA-Z0-9\\-\\.]+)['\"]".          // middleware('can:x')
+            "|@can\\w*\\s*\\(\\s*'([^']+)'".                  // @can('x'), @cannot('x'), @canany('x')
+            '|@can\\w*\\s*\\(\\s*\\[([^\\]]*)\\]/';          // @canany(['a', 'b'])
 
         $literals = [];
 

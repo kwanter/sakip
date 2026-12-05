@@ -97,32 +97,40 @@
                         </li>
                         @endif
 
-                        @can('manage-sakip')
                         <div class="sidebar-section-title">Manajemen Kinerja</div>
+                        @can('viewAny', App\Models\PerformanceIndicator::class)
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('sakip.indicators.*') ? 'active' : '' }}" href="{{ route('sakip.indicators.index') }}">
                                 <i class="fas fa-chart-line"></i>
                                 <span>Indikator Kinerja</span>
                             </a>
                         </li>
+                        @endcan
+                        @can('viewAny', App\Models\PerformanceData::class)
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('sakip.data-collection.*') ? 'active' : '' }}" href="{{ route('sakip.data-collection.index') }}">
                                 <i class="fas fa-database"></i>
                                 <span>Pengumpulan Data</span>
                             </a>
                         </li>
+                        @endcan
+                        @can('viewAny', App\Models\Assessment::class)
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('sakip.assessments.*') ? 'active' : '' }}" href="{{ route('sakip.assessments.index') }}">
                                 <i class="fas fa-clipboard-check"></i>
                                 <span>Penilaian</span>
                             </a>
                         </li>
+                        @endcan
+                        @can('viewAny', App\Models\Report::class)
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('sakip.reports.*') ? 'active' : '' }}" href="{{ route('sakip.reports.index') }}">
                                 <i class="fas fa-file-alt"></i>
                                 <span>Laporan</span>
                             </a>
                         </li>
+                        @endcan
+                        @can('viewAny', App\Models\AuditLog::class)
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('sakip.audit.*') ? 'active' : '' }}" href="{{ route('sakip.audit.index') }}">
                                 <i class="fas fa-history"></i>
