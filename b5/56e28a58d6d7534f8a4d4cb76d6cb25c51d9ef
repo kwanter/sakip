@@ -1,0 +1,19 @@
+tests/Feature/SidebarNavigationVisibilityTest.php
+  s_9b998aed4a2b95::t_344e1a7da26b4e 1-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b556e28a58d6d7534f8a4d4cb76d6cb25c51d9ef",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
