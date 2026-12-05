@@ -161,8 +161,10 @@ class MaintenanceController extends Controller
         $filename = $this->sanitizeFilename($filename);
         $backupPath = storage_path('app/backups');
 
-        // SECURITY: Whitelist allowed backup files to prevent path traversal
-        $allowedFiles = array_map('basename', glob($backupPath.'/*.sql'));
+        // SECURITY: Whitelist allowed backup files to prevent path traversal.
+        // Every extension BackupService can write is allowed, so a file the
+        // dashboard lists is always downloadable (F-03).
+        $allowedFiles = $this->allowedBackupFiles($backupPath);
 
         if (! in_array($filename, $allowedFiles)) {
             Log::warning("Unauthorized backup file access attempted: {$filename}", [
@@ -203,6 +205,18 @@ class MaintenanceController extends Controller
         $filename = $this->sanitizeFilename($filename);
         $backupPath = storage_path('app/backups');
         $filePath = $backupPath.'/'.$filename;
+
+        // SECURITY: same allowlist as the download action. Deletion previously
+        // accepted any readable filename, so anything reachable through the
+        // sanitizer was removable (F-03).
+        if (! in_array($filename, $this->allowedBackupFiles($backupPath), true)) {
+            Log::warning("Unauthorized backup delete attempted: {$filename}", [
+                'user_id' => auth()->id(),
+                'ip' => request()->ip(),
+            ]);
+
+            return response()->json(['success' => false, 'message' => 'File not allowed.'], 403);
+        }
 
         if (! file_exists($filePath)) {
             return response()->json(['success' => false, 'message' => 'File not found.'], 404);
@@ -255,6 +269,30 @@ class MaintenanceController extends Controller
         }
 
         return substr($filename, 0, 200);
+    }
+
+    /**
+     * Backup filenames a caller may download or delete.
+     *
+     * Driven by BackupService::BACKUP_EXTENSIONS so a format the service can
+     * write is never listed-but-forbidden (F-03).
+     *
+     * @return list<string>
+     */
+    private function allowedBackupFiles(string $backupPath): array
+    {
+        $allowed = [];
+
+        foreach (BackupService::BACKUP_EXTENSIONS as $extension) {
+            $allowed = array_merge(
+                $allowed,
+                array_map('basename', glob($backupPath.'/*.'.$extension) ?: []),
+            );
+        }
+
+        sort($allowed);
+
+        return $allowed;
     }
 
     /**

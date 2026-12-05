@@ -8,6 +8,12 @@ use Symfony\Component\Process\Process;
 class BackupService
 {
     /**
+     * Every file extension a backup may carry, one per supported driver
+     * (see the driver switch in createBackup()).
+     */
+    public const BACKUP_EXTENSIONS = ['sql', 'sqlite', 'bak'];
+
+    /**
      * Create database backup based on detected database engine
      *
      * @return array Array with filename, path, and size
