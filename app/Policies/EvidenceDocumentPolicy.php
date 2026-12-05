@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\EvidenceDocument;
 use App\Models\User;
+use App\Support\SakipAuthority;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
@@ -22,7 +23,7 @@ class EvidenceDocumentPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.view',
             'sakip.admin',
             'sakip.pimpinan',
@@ -39,7 +40,7 @@ class EvidenceDocumentPolicy
     public function view(User $user, EvidenceDocument $document): bool
     {
         // Admin can view any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -48,7 +49,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.view',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -63,7 +64,7 @@ class EvidenceDocumentPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.create',
             'sakip.admin',
             'sakip.pimpinan',
@@ -78,7 +79,7 @@ class EvidenceDocumentPolicy
     public function update(User $user, EvidenceDocument $document): bool
     {
         // Admin can update any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -93,12 +94,12 @@ class EvidenceDocumentPolicy
         }
 
         // Pimpinan can update any document from their institution
-        if ($user->hasPermission('sakip.pimpinan')) {
+        if (SakipAuthority::allows($user, 'sakip.pimpinan')) {
             return true;
         }
 
         // Data collectors can only update documents they uploaded and in draft status
-        if ($user->hasPermission('sakip.data_collector')) {
+        if (SakipAuthority::allows($user, 'sakip.data_collector')) {
             return $document->uploaded_by === $user->id && $document->status === 'draft';
         }
 
@@ -116,7 +117,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -125,8 +126,8 @@ class EvidenceDocumentPolicy
         }
 
         return $document->uploaded_by === $user->id
-            && ($user->hasPermission('edit-own-data-submissions')
-                || $user->hasPermission('sakip.data_collector'));
+            && (SakipAuthority::allows($user, 'edit-own-data-submissions')
+                || SakipAuthority::allows($user, 'sakip.data_collector'));
     }
 
     /**
@@ -135,7 +136,7 @@ class EvidenceDocumentPolicy
      */
     public function upload(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.upload',
             'sakip.admin',
             'sakip.pimpinan',
@@ -150,7 +151,7 @@ class EvidenceDocumentPolicy
     public function download(User $user, EvidenceDocument $document): bool
     {
         // Admin can download any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -159,7 +160,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.download',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -175,7 +176,7 @@ class EvidenceDocumentPolicy
     public function validate(User $user, EvidenceDocument $document): bool
     {
         // Admin can validate any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -189,7 +190,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.validate',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -203,7 +204,7 @@ class EvidenceDocumentPolicy
     public function reject(User $user, EvidenceDocument $document): bool
     {
         // Admin can reject any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -217,7 +218,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.reject',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -231,7 +232,7 @@ class EvidenceDocumentPolicy
     public function audit(User $user, EvidenceDocument $document): bool
     {
         // Admin can audit any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -245,7 +246,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.audit',
             'sakip.pimpinan',
             'sakip.auditor',
@@ -259,7 +260,7 @@ class EvidenceDocumentPolicy
     public function attachToPerformanceData(User $user, EvidenceDocument $document): bool
     {
         // Admin can attach any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -273,7 +274,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.attach',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -287,7 +288,7 @@ class EvidenceDocumentPolicy
     public function attachToAssessment(User $user, EvidenceDocument $document): bool
     {
         // Admin can attach any document
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -301,7 +302,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.attach',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -315,7 +316,7 @@ class EvidenceDocumentPolicy
     public function viewMetadata(User $user, EvidenceDocument $document): bool
     {
         // Admin can view any document metadata
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -324,7 +325,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.metadata',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -340,7 +341,7 @@ class EvidenceDocumentPolicy
     public function viewValidationHistory(User $user, EvidenceDocument $document): bool
     {
         // Admin can view any validation history
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -349,7 +350,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.validation_history',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -364,7 +365,7 @@ class EvidenceDocumentPolicy
     public function viewAuditTrail(User $user, EvidenceDocument $document): bool
     {
         // Admin can view any audit trail
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -373,7 +374,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.audit_trail',
             'sakip.pimpinan',
             'sakip.auditor',
@@ -386,7 +387,7 @@ class EvidenceDocumentPolicy
      */
     public function bulkUpload(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.bulk_upload',
             'sakip.admin',
             'sakip.data_collector',
@@ -399,7 +400,7 @@ class EvidenceDocumentPolicy
      */
     public function bulkValidate(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.bulk_validate',
             'sakip.admin',
             'sakip.assessor',
@@ -413,12 +414,12 @@ class EvidenceDocumentPolicy
     public function checkFileRestrictions(User $user, array $fileInfo): bool
     {
         // Admin has no file restrictions
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
         // Check file size (max 10MB for regular users, 50MB for pimpinan)
-        $maxSize = $user->hasPermission('sakip.pimpinan') ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+        $maxSize = SakipAuthority::allows($user, 'sakip.pimpinan') ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
         if ($fileInfo['size'] > $maxSize) {
             return false;
         }
@@ -445,7 +446,7 @@ class EvidenceDocumentPolicy
     public function checkStorageQuota(User $user): bool
     {
         // Admin has unlimited storage
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -455,7 +456,7 @@ class EvidenceDocumentPolicy
             ->sum('file_size');
 
         // Storage quota based on role (in bytes)
-        $quota = $user->hasPermission('sakip.pimpinan') ? 5 * 1024 * 1024 * 1024 : 1 * 1024 * 1024 * 1024; // 5GB for pimpinan, 1GB for others
+        $quota = SakipAuthority::allows($user, 'sakip.pimpinan') ? 5 * 1024 * 1024 * 1024 : 1 * 1024 * 1024 * 1024; // 5GB for pimpinan, 1GB for others
 
         return $currentUsage < $quota;
     }
@@ -467,7 +468,7 @@ class EvidenceDocumentPolicy
     public function viewComplianceStatus(User $user, EvidenceDocument $document): bool
     {
         // Admin can view any compliance status
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -476,7 +477,7 @@ class EvidenceDocumentPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.evidence.compliance',
             'sakip.pimpinan',
             'sakip.assessor',

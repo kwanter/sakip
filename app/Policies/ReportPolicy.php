@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Report;
 use App\Models\User;
+use App\Support\SakipAuthority;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 /**
@@ -22,7 +23,7 @@ class ReportPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.view',
             'sakip.admin',
             'sakip.pimpinan',
@@ -38,7 +39,7 @@ class ReportPolicy
     public function view(User $user, Report $report): bool
     {
         // Admin can view any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -52,7 +53,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.view',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -68,7 +69,7 @@ class ReportPolicy
      */
     public function approve(User $user, Report $report): bool
     {
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -76,7 +77,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.approve',
             'sakip.pimpinan',
         ]);
@@ -88,7 +89,7 @@ class ReportPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.create',
             'sakip.admin',
             'sakip.pimpinan',
@@ -103,7 +104,7 @@ class ReportPolicy
     public function update(User $user, Report $report): bool
     {
         // Admin can update any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -113,7 +114,7 @@ class ReportPolicy
         }
 
         // Pimpinan can update any report from their institution
-        if ($user->hasPermission('sakip.pimpinan')) {
+        if (SakipAuthority::allows($user, 'sakip.pimpinan')) {
             return true;
         }
 
@@ -127,7 +128,7 @@ class ReportPolicy
     public function delete(User $user, Report $report): bool
     {
         // Only admin can delete reports
-        if (! $user->hasPermission('sakip.admin')) {
+        if (! SakipAuthority::allows($user, 'sakip.admin')) {
             return false;
         }
 
@@ -141,7 +142,7 @@ class ReportPolicy
      */
     public function generate(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.generate',
             'sakip.admin',
             'sakip.pimpinan',
@@ -156,41 +157,41 @@ class ReportPolicy
     public function generateType(User $user, string $reportType): bool
     {
         // Admin can generate any report type
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
         // Check specific report type permissions
         switch ($reportType) {
             case 'performance':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.performance',
                     'sakip.pimpinan',
                     'sakip.assessor',
                 ]);
 
             case 'compliance':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.compliance',
                     'sakip.pimpinan',
                     'sakip.auditor',
                 ]);
 
             case 'audit':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.audit',
                     'sakip.pimpinan',
                     'sakip.auditor',
                 ]);
 
             case 'executive':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.executive',
                     'sakip.pimpinan',
                 ]);
 
             case 'operational':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.operational',
                     'sakip.pimpinan',
                     'sakip.assessor',
@@ -198,7 +199,7 @@ class ReportPolicy
                 ]);
 
             case 'trend':
-                return $user->hasAnyPermission([
+                return SakipAuthority::allowsAny($user, [
                     'sakip.reports.trend',
                     'sakip.pimpinan',
                     'sakip.assessor',
@@ -224,7 +225,7 @@ class ReportPolicy
      */
     public function download(User $user, Report $report): bool
     {
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -232,7 +233,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.download',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -247,7 +248,7 @@ class ReportPolicy
     public function export(User $user, Report $report): bool
     {
         // Admin can export any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -261,7 +262,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.export',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -275,7 +276,7 @@ class ReportPolicy
      */
     public function schedule(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.schedule',
             'sakip.admin',
             'sakip.pimpinan',
@@ -289,7 +290,7 @@ class ReportPolicy
     public function share(User $user, Report $report): bool
     {
         // Admin can share any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -299,7 +300,7 @@ class ReportPolicy
         }
 
         // Only pimpinan can share reports
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -309,7 +310,7 @@ class ReportPolicy
     public function publish(User $user, Report $report): bool
     {
         // Admin can publish any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -319,7 +320,7 @@ class ReportPolicy
         }
 
         // Only pimpinan can publish reports
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -329,7 +330,7 @@ class ReportPolicy
     public function archive(User $user, Report $report): bool
     {
         // Admin can archive any report
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -339,7 +340,7 @@ class ReportPolicy
         }
 
         // Pimpinan can archive reports from their institution
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -349,7 +350,7 @@ class ReportPolicy
     public function viewHistory(User $user, Report $report): bool
     {
         // Admin can view any report history
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -358,7 +359,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.history',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -373,7 +374,7 @@ class ReportPolicy
     public function viewAnalytics(User $user, Report $report): bool
     {
         // Admin can view any report analytics
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -382,7 +383,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.analytics',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -396,7 +397,7 @@ class ReportPolicy
      */
     public function customizeTemplate(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.customize_template',
             'sakip.admin',
             'sakip.pimpinan',
@@ -410,7 +411,7 @@ class ReportPolicy
     public function viewComplianceStatus(User $user, Report $report): bool
     {
         // Admin can view any compliance status
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -419,7 +420,7 @@ class ReportPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.compliance',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -433,7 +434,7 @@ class ReportPolicy
      */
     public function bulkGenerate(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.bulk_generate',
             'sakip.admin',
             'sakip.pimpinan',
@@ -446,7 +447,7 @@ class ReportPolicy
      */
     public function bulkExport(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.reports.bulk_export',
             'sakip.admin',
             'sakip.pimpinan',
@@ -470,29 +471,29 @@ class ReportPolicy
     private function hasReportTypePermission(User $user, string $reportType): bool
     {
         // Admin has access to all report types
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
         // Check specific report type permissions
         switch ($reportType) {
             case 'performance':
-                return $user->hasAnyPermission(['sakip.reports.performance', 'sakip.pimpinan', 'sakip.assessor']);
+                return SakipAuthority::allowsAny($user, ['sakip.reports.performance', 'sakip.pimpinan', 'sakip.assessor']);
 
             case 'compliance':
-                return $user->hasAnyPermission(['sakip.reports.compliance', 'sakip.pimpinan', 'sakip.auditor']);
+                return SakipAuthority::allowsAny($user, ['sakip.reports.compliance', 'sakip.pimpinan', 'sakip.auditor']);
 
             case 'audit':
-                return $user->hasAnyPermission(['sakip.reports.audit', 'sakip.pimpinan', 'sakip.auditor']);
+                return SakipAuthority::allowsAny($user, ['sakip.reports.audit', 'sakip.pimpinan', 'sakip.auditor']);
 
             case 'executive':
-                return $user->hasPermission('sakip.pimpinan');
+                return SakipAuthority::allows($user, 'sakip.pimpinan');
 
             case 'operational':
-                return $user->hasAnyPermission(['sakip.reports.operational', 'sakip.pimpinan', 'sakip.assessor', 'sakip.data_collector']);
+                return SakipAuthority::allowsAny($user, ['sakip.reports.operational', 'sakip.pimpinan', 'sakip.assessor', 'sakip.data_collector']);
 
             case 'trend':
-                return $user->hasAnyPermission(['sakip.reports.trend', 'sakip.pimpinan', 'sakip.assessor', 'sakip.auditor']);
+                return SakipAuthority::allowsAny($user, ['sakip.reports.trend', 'sakip.pimpinan', 'sakip.assessor', 'sakip.auditor']);
 
             default:
                 // Unmapped report types carry no type-level restriction;

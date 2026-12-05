@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\EvidenceDocument;
 use App\Models\PerformanceData;
-use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,12 +27,9 @@ class EvidenceDownloadLocalOnlyTest extends TestCase
     {
         parent::setUp();
 
-        // The download policy probes sakip.* permissions that the default
-        // seeder never creates; define them so hasAnyPermission() behaves
-        // (they are not granted to any fixture user, so denials still apply).
-        foreach (['sakip.admin', 'sakip.evidence.download', 'sakip.pimpinan', 'sakip.data_collector', 'sakip.assessor', 'sakip.auditor'] as $name) {
-            Permission::findOrCreate($name, 'web');
-        }
+        // The download policy translates the reserved sakip.* vocabulary onto
+        // seeded roles (SakipAuthority), so no dotted permission row is needed
+        // here; denials are exercised through a user with no role at all.
     }
 
     private function makeSuperAdmin(): User

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\AssessmentCriterion;
 use App\Models\User;
+use App\Support\SakipAuthority;
 
 /**
  * AssessmentCriterionPolicy
@@ -26,13 +27,13 @@ class AssessmentCriterionPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasAnyPermission(['sakip.assessor', 'sakip.pimpinan', 'sakip.admin'])
+        return SakipAuthority::allowsAny($user, ['sakip.assessor', 'sakip.pimpinan', 'sakip.admin'])
             || $user->hasRole('Super Admin');
     }
 
     public function update(User $user, AssessmentCriterion $criterion): bool
     {
-        if (! $user->hasAnyPermission(['sakip.assessor', 'sakip.pimpinan', 'sakip.admin'])
+        if (! SakipAuthority::allowsAny($user, ['sakip.assessor', 'sakip.pimpinan', 'sakip.admin'])
             && ! $user->hasRole('Super Admin')) {
             return false;
         }
@@ -42,7 +43,7 @@ class AssessmentCriterionPolicy
 
     public function delete(User $user, AssessmentCriterion $criterion): bool
     {
-        if (! $user->hasAnyPermission(['sakip.admin']) && ! $user->hasRole('Super Admin')) {
+        if (! SakipAuthority::allowsAny($user, ['sakip.admin']) && ! $user->hasRole('Super Admin')) {
             return false;
         }
 

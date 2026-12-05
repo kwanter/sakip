@@ -6,7 +6,7 @@ use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
-use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -29,9 +29,9 @@ class EvidenceTenantIsolationTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['sakip.admin', 'sakip.evidence.download', 'sakip.evidence.view', 'sakip.pimpinan', 'sakip.data_collector', 'sakip.assessor', 'sakip.auditor'] as $name) {
-            Permission::findOrCreate($name, 'web');
-        }
+        // The download policy now translates the reserved sakip.* vocabulary
+        // onto seeded roles (SakipAuthority); the fixture grants the seeded
+        // role instead of minting dotted permission rows.
     }
 
     private function makeUser(Instansi $instansi): User
@@ -40,7 +40,7 @@ class EvidenceTenantIsolationTest extends TestCase
             'email_verified_at' => now(),
             'instansi_id' => $instansi->id,
         ]);
-        $user->givePermissionTo('sakip.evidence.download');
+        $user->assignRole(Role::firstOrCreate(['name' => 'Data Collector'], ['guard_name' => 'web']));
 
         return $user;
     }

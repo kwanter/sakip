@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Target;
 use App\Models\User;
+use App\Support\SakipAuthority;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
@@ -23,7 +24,7 @@ class TargetPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.view',
             'sakip.admin',
             'sakip.pimpinan',
@@ -40,7 +41,7 @@ class TargetPolicy
     public function view(User $user, Target $target): bool
     {
         // Admin can view any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -49,7 +50,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.view',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -64,7 +65,7 @@ class TargetPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.create',
             'sakip.admin',
             'sakip.pimpinan',
@@ -78,7 +79,7 @@ class TargetPolicy
     public function update(User $user, Target $target): bool
     {
         // Admin can update any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -93,7 +94,7 @@ class TargetPolicy
         }
 
         // Pimpinan can update any target from their institution
-        if ($user->hasPermission('sakip.pimpinan')) {
+        if (SakipAuthority::allows($user, 'sakip.pimpinan')) {
             return true;
         }
 
@@ -107,7 +108,7 @@ class TargetPolicy
     public function delete(User $user, Target $target): bool
     {
         // Only admin can delete targets
-        if (! $user->hasPermission('sakip.admin')) {
+        if (! SakipAuthority::allows($user, 'sakip.admin')) {
             return false;
         }
 
@@ -122,7 +123,7 @@ class TargetPolicy
     public function setTarget(User $user, Target $target): bool
     {
         // Admin can set any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -136,7 +137,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -146,7 +147,7 @@ class TargetPolicy
     public function approve(User $user, Target $target): bool
     {
         // Admin can approve any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -160,7 +161,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -170,7 +171,7 @@ class TargetPolicy
     public function reject(User $user, Target $target): bool
     {
         // Admin can reject any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -184,7 +185,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -194,7 +195,7 @@ class TargetPolicy
     public function submit(User $user, Target $target): bool
     {
         // Admin can submit any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -213,7 +214,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasPermission('sakip.pimpinan');
+        return SakipAuthority::allows($user, 'sakip.pimpinan');
     }
 
     /**
@@ -223,7 +224,7 @@ class TargetPolicy
     public function audit(User $user, Target $target): bool
     {
         // Admin can audit any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -237,7 +238,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.audit',
             'sakip.pimpinan',
             'sakip.auditor',
@@ -251,7 +252,7 @@ class TargetPolicy
     public function viewHistory(User $user, Target $target): bool
     {
         // Admin can view any target history
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -260,7 +261,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.history',
             'sakip.pimpinan',
             'sakip.data_collector',
@@ -276,7 +277,7 @@ class TargetPolicy
     public function viewAnalytics(User $user, Target $target): bool
     {
         // Admin can view any target analytics
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -285,7 +286,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.analytics',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -300,7 +301,7 @@ class TargetPolicy
     public function exportData(User $user, Target $target): bool
     {
         // Admin can export any target data
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -309,7 +310,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.export',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -323,7 +324,7 @@ class TargetPolicy
      */
     public function bulkSet(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.bulk_set',
             'sakip.admin',
             'sakip.pimpinan',
@@ -336,7 +337,7 @@ class TargetPolicy
      */
     public function bulkApprove(User $user): bool
     {
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.bulk_approve',
             'sakip.admin',
             'sakip.pimpinan',
@@ -350,7 +351,7 @@ class TargetPolicy
     public function viewComplianceStatus(User $user, Target $target): bool
     {
         // Admin can view any compliance status
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -359,7 +360,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.compliance',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -374,7 +375,7 @@ class TargetPolicy
     private function checkDeadline(User $user): bool
     {
         // Admin has no deadline restrictions
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -405,7 +406,7 @@ class TargetPolicy
     public function compareWithPerformance(User $user, Target $target): bool
     {
         // Admin can compare any target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -414,7 +415,7 @@ class TargetPolicy
             return false;
         }
 
-        return $user->hasAnyPermission([
+        return SakipAuthority::allowsAny($user, [
             'sakip.targets.compare',
             'sakip.pimpinan',
             'sakip.assessor',
@@ -429,7 +430,7 @@ class TargetPolicy
     public function adjustAfterApproval(User $user, Target $target): bool
     {
         // Admin can adjust any approved target
-        if ($user->hasPermission('sakip.admin')) {
+        if (SakipAuthority::allows($user, 'sakip.admin')) {
             return true;
         }
 
@@ -439,6 +440,6 @@ class TargetPolicy
         }
 
         // Only pimpinan can adjust approved targets with justification
-        return $user->hasPermission('sakip.pimpinan') && $target->status === 'approved';
+        return SakipAuthority::allows($user, 'sakip.pimpinan') && $target->status === 'approved';
     }
 }
