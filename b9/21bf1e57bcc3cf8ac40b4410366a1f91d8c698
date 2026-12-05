@@ -1,0 +1,19 @@
+tests/Feature/AccountPasswordFormTest.php
+  s_9b998aed4a2b95::t_af5a02786ef480 1-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b921bf1e57bcc3cf8ac40b4410366a1f91d8c698",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
