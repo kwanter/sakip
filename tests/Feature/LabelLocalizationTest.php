@@ -6,6 +6,7 @@ use App\Models\Instansi;
 use App\Models\PerformanceIndicator;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,6 +22,8 @@ class LabelLocalizationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected $seed = false;
+
     private Instansi $instansi;
 
     private User $user;
@@ -31,6 +34,7 @@ class LabelLocalizationTest extends TestCase
 
         $this->instansi = Instansi::factory()->create(['kode_instansi' => 'INST-LABEL']);
 
+        $this->seed(RolesAndPermissionsSeeder::class);
         $this->user = User::factory()->create([
             'email_verified_at' => now(),
             'instansi_id' => $this->instansi->id,
