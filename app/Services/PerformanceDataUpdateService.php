@@ -3,22 +3,26 @@
 namespace App\Services;
 
 use App\Constants\SystemRoles;
+use App\Http\Middleware\SecureFileUploadMiddleware;
 use App\Models\AuditLog;
 use App\Models\PerformanceData;
 use App\Models\User;
 use App\Support\SakipAuthority;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use LogicException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PerformanceDataUpdateService
 {
     public function __construct(
         private DataValidationService $validationService,
         private EvidenceDocumentService $evidenceService,
+        private SecureFileUploadMiddleware $uploadChecks,
     ) {}
 
     public function update(User $actor, string $performanceDataId, array $input): array
@@ -47,7 +51,7 @@ class PerformanceDataUpdateService
             }
             $gate->authorize('update', $record);
 
-            $validated = Validator::make($input, [
+            $validator = Validator::make($input, [
                 'actual_value' => 'required|numeric',
                 'data_source' => 'nullable|string|max:255',
                 'collection_method' => 'nullable|string|max:100',
@@ -58,7 +62,17 @@ class PerformanceDataUpdateService
                 'existing_files.*' => 'required|uuid',
                 'existing_files_present' => ['sometimes', 'required', 'regex:/^1$/D'],
                 'notes' => 'nullable|string|max:1000',
-            ])->validate();
+            ]);
+            // Upload checks run here, after the authority decision, so a locked
+            // record answers 403 first and an editable one reports every field.
+            $uploadErrors = $this->uploadErrors($input);
+            if ($validator->fails() || $uploadErrors !== []) {
+                throw ValidationException::withMessages([
+                    ...$validator->errors()->toArray(),
+                    ...$uploadErrors,
+                ]);
+            }
+            $validated = $validator->validated();
 
             if (array_key_exists('existing_files', $validated) || isset($validated['existing_files_present'])) {
                 $retained = array_unique(array_map('strtolower', $validated['existing_files'] ?? []));
@@ -119,5 +133,31 @@ class PerformanceDataUpdateService
                 'cleanup_status' => 'none',
             ];
         });
+    }
+
+    /**
+     * Reuse the route middleware's upload checks on the submitted files. The
+     * middleware logs the specific reason; the first failed file is reported
+     * under its field. Non-file entries are left to the field validator.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, list<string>>
+     */
+    private function uploadErrors(array $input): array
+    {
+        $files = $input['evidence_files'] ?? [];
+        $files = is_array($files) ? array_filter($files, fn ($file) => $file instanceof UploadedFile) : [];
+
+        if ($files === []) {
+            return [];
+        }
+
+        try {
+            $this->uploadChecks->validateUploadedFiles(['evidence_files' => $files]);
+        } catch (HttpException $e) {
+            return ['evidence_files' => [$e->getMessage()]];
+        }
+
+        return [];
     }
 }

@@ -194,10 +194,12 @@ Route::prefix('sakip')
                 DataCollectionController::class,
                 'edit',
             ])->name('sakip.data-collection.edit');
+            // The upload checks run inside the authorized PUT flow (spec 4.1):
+            // a locked record must answer 403 before any file is inspected.
             Route::put('/{performanceData}', [
                 DataCollectionController::class,
                 'update',
-            ])->middleware(['secure.file.upload', 'throttle.upload'])->name('sakip.data-collection.update');
+            ])->middleware(['throttle.upload'])->name('sakip.data-collection.update');
             Route::delete('/{performanceData}', [
                 DataCollectionController::class,
                 'destroy',

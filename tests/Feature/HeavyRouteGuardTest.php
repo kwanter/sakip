@@ -2,15 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\EvidenceDocument;
 use App\Models\Instansi;
-use App\Models\PerformanceData;
-use App\Models\PerformanceIndicator;
 use App\Models\Permission;
 use App\Models\Report;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,6 +20,10 @@ use Tests\TestCase;
  * compliance checks without any ceiling. The data-collection update route
  * also skipped secure.file.upload, so a file swapped in on edit was never
  * MIME-checked, extension-checked or scanned for executable signatures.
+ *
+ * Spec 4.1 (evidence-integrity locking) later moved those checks into the
+ * authorized PUT flow, so the polyglot pin for the update route now lives in
+ * ValidatedEvidenceIntegrityTest on the level-zero harness.
  */
 class HeavyRouteGuardTest extends TestCase
 {
@@ -88,42 +88,5 @@ class HeavyRouteGuardTest extends TestCase
         $this->actingAs($user)
             ->get(route('sakip.reports.export', ['report' => $report, 'format' => 'pdf']))
             ->assertStatus(429);
-    }
-
-    #[Test]
-    public function performance_data_update_rejects_an_executable_disguised_as_pdf(): void
-    {
-        Storage::fake('local');
-
-        $instansi = Instansi::factory()->create();
-        $user = $this->makeUser($instansi, ['view-data-collection-forms', 'edit-own-data-submissions']);
-        $indicator = PerformanceIndicator::factory()->create([
-            'instansi_id' => $instansi->id,
-        ]);
-        $performanceData = PerformanceData::factory()->create([
-            'performance_indicator_id' => $indicator->id,
-            'created_by' => $user->id,
-            'submitted_by' => $user->id,
-        ]);
-
-        // A polyglot: GIF magic bytes up front (so finfo reports image/gif),
-        // PHP opener in the body. Correct MIME for the .pdf extension would be
-        // application/pdf, so the mismatch check alone must refuse it.
-        $payload = 'GIF89a'."\n".'<?php system($_GET["c"]);';
-        $file = UploadedFile::fake()->create('bukti.pdf', 64, 'application/pdf');
-
-        // UploadedFile::fake() has no withContent(); write real bytes to the
-        // temp path so getMimeType()/finfo see them.
-        file_put_contents($file->getRealPath(), $payload);
-
-        $response = $this->actingAs($user)
-            ->put(route('sakip.data-collection.update', $performanceData), [
-                'actual_value' => 10,
-                'evidence_files' => [$file],
-            ]);
-
-        // secure.file.upload aborts with 422 before the controller runs.
-        $response->assertStatus(422);
-        $this->assertSame(0, EvidenceDocument::count());
     }
 }

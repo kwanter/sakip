@@ -115,9 +115,24 @@ class SecureFileUploadMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $this->validateUploadedFiles($request->allFiles());
+
+        return $next($request);
+    }
+
+    /**
+     * Run the upload checks over files keyed the way Request::allFiles()
+     * returns them. Callers that must authorize before any upload is inspected
+     * reuse this seam; a failure throws the same 422 HttpException as the
+     * route middleware.
+     *
+     * @param  array<string, UploadedFile|array<int, UploadedFile>>  $files
+     */
+    public function validateUploadedFiles(array $files): void
+    {
         // Every uploaded file is checked individually; the per-request file
         // count is capped by the controller validation.
-        foreach ($request->allFiles() as $key => $file) {
+        foreach ($files as $key => $file) {
             if (is_array($file)) {
                 foreach ($file as $singleFile) {
                     $this->validateSingleFile($singleFile, $key);
@@ -126,8 +141,6 @@ class SecureFileUploadMiddleware
                 $this->validateSingleFile($file, $key);
             }
         }
-
-        return $next($request);
     }
 
     /**
