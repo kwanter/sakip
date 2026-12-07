@@ -1,0 +1,16 @@
+resources/views/sakip/reports/index.blade.php
+  h_00672522f4dbdd 120-123,150,154
+tests/Feature/ReportExportIsReadOnlyTest.php
+  h_00672522f4dbdd 90-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39ba88b25fddc2c9b4227b254ebb4c131a2a295e",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
