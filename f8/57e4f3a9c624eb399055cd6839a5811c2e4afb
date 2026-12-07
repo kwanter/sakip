@@ -1,0 +1,22 @@
+app/Http/Middleware/SecureFileUploadMiddleware.php
+  h_00672522f4dbdd 117-131,135
+app/Services/PerformanceDataUpdateService.php
+  h_00672522f4dbdd 6,12,18,25,54,65-75,137-162
+routes/web_sakip.php
+  h_00672522f4dbdd 197-198,202
+tests/Feature/HeavyRouteGuardTest.php
+  h_00672522f4dbdd 23-26
+tests/Feature/ValidatedEvidenceIntegrityTest.php
+  h_00672522f4dbdd 5,12,18,20,250-493
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f857e4f3a9c624eb399055cd6839a5811c2e4afb",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
