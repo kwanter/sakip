@@ -1,0 +1,19 @@
+plan/plan-resolve-ego-browser-workflow-defects-v1.0.md
+  s_cc66219e35a4ef::t_88ff7e51fe95f2 283-288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e67e5a34ceabd75bfbab8957f7ffa47971094f50",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
