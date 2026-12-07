@@ -1,0 +1,16 @@
+app/Http/Controllers/Admin/PermissionManagementController.php
+  h_00672522f4dbdd 155-167
+tests/Unit/ReservedPermissionVocabularyTest.php
+  h_00672522f4dbdd 17-23,52-89,104-119,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e054ced88f26f785b7b8e5ce24becb750c88029e",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
