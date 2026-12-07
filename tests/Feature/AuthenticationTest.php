@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\DerivesLimiterKeys;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
+    use DerivesLimiterKeys;
     use RefreshDatabase;
 
     #[Test]
@@ -25,6 +29,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function users_can_authenticate_using_the_login_screen()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email' => 'test@example.com',
             'password' => Hash::make('password123'),
@@ -43,6 +48,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function users_cannot_authenticate_with_invalid_password()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email' => 'test@example.com',
             'password' => Hash::make('password123'),
@@ -103,6 +109,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function authenticated_users_are_redirected_from_login_page()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -117,6 +124,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function users_can_logout()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -140,6 +148,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function unverified_users_are_redirected_to_verification_notice()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => null,
         ]);
@@ -154,6 +163,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function verified_users_can_access_protected_routes()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -169,6 +179,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function remember_me_functionality_works()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email' => 'test@example.com',
             'password' => Hash::make('password123'),
@@ -183,12 +194,13 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect('/sakip');
-        $this->assertNotNull(auth()->user()->getRememberToken());
+        $this->assertNotNull(Auth::user()->getRememberToken());
     }
 
     #[Test]
     public function session_is_regenerated_on_successful_login()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email' => 'test@example.com',
             'password' => Hash::make('password123'),
@@ -217,7 +229,7 @@ class AuthenticationTest extends TestCase
 
         // Spend the budget at the limiter seam; the six-request counting rule is pinned in
         // RateLimitingTest, and StartSession makes each extra POST cost about 200 ms.
-        $key = md5('login'.'test@example.com|127.0.0.1');
+        $key = $this->limiterKey('login', 'test@example.com|127.0.0.1');
 
         for ($i = 0; $i < 5; $i++) {
             RateLimiter::hit($key, 60);
@@ -232,6 +244,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function email_verification_notice_is_shown_to_unverified_users()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => null,
         ]);
@@ -247,6 +260,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function verified_users_are_redirected_from_verification_notice()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -261,11 +275,12 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function email_can_be_verified_with_valid_link()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => null,
         ]);
 
-        $verificationUrl = \URL::temporarySignedRoute(
+        $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
             now()->addMinutes(60),
             ['id' => $user->id, 'hash' => sha1($user->email)]
@@ -282,11 +297,12 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function email_cannot_be_verified_with_invalid_hash()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => null,
         ]);
 
-        $verificationUrl = \URL::temporarySignedRoute(
+        $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
             now()->addMinutes(60),
             ['id' => $user->id, 'hash' => 'invalid-hash']
@@ -303,6 +319,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function email_verification_resend_is_throttled()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => null,
         ]);
@@ -348,6 +365,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function dashboard_redirects_based_on_user_role()
     {
+        /** @var User $adminUser */
         $adminUser = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -363,6 +381,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function regular_user_redirects_to_sakip_dashboard()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);
@@ -385,6 +404,7 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function home_route_redirects_authenticated_users_to_sakip()
     {
+        /** @var User $user */
         $user = User::factory()->create([
             'email_verified_at' => now(),
         ]);

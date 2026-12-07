@@ -117,6 +117,44 @@ class AdminMaintenanceBackupAccessTest extends TestCase
     }
 
     #[Test]
+    public function a_directory_with_an_allowed_extension_is_not_listed_as_a_backup(): void
+    {
+        // glob() returns directories too, and filesize() on a directory is the
+        // dirent size, so without an is_file() filter the dashboard offers a
+        // download that response()->download() cannot serve.
+        $dirname = 'qa_dir_'.Str::lower(Str::random(8)).'.sql';
+        mkdir($this->backupDir.'/'.$dirname);
+
+        try {
+            $this->actingAs($this->superAdmin)
+                ->get(route('admin.maintenance.index'))
+                ->assertOk()
+                ->assertDontSee($dirname, false);
+        } finally {
+            rmdir($this->backupDir.'/'.$dirname);
+        }
+    }
+
+    #[Test]
+    public function a_file_whose_name_download_would_rewrite_is_not_listed(): void
+    {
+        // download()/delete() sanitize the requested name before the allowlist
+        // comparison, so a stored name with a space is listed but refused:
+        // "backup copy.sql" never survives sanitization as itself.
+        $filename = 'qa_copy '.Str::lower(Str::random(6)).'.sqlite';
+        file_put_contents($this->backupDir.'/'.$filename, 'BACKUP-BYTES');
+
+        try {
+            $this->actingAs($this->superAdmin)
+                ->get(route('admin.maintenance.index'))
+                ->assertOk()
+                ->assertDontSee($filename, false);
+        } finally {
+            $this->forgetBackupFile($filename);
+        }
+    }
+
+    #[Test]
     public function the_maintenance_index_lists_only_files_the_allowlist_accepts(): void
     {
         $sqlite = $this->makeBackupFile('sqlite');

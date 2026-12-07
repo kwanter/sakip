@@ -101,6 +101,15 @@ class AuditExportAndPasswordPolicyTest extends TestCase
     }
 
     #[Test]
+    public function the_audit_export_ceiling_defaults_to_the_documented_fifty_thousand_rows(): void
+    {
+        // Pinned separately because the cap test below overrides the key to
+        // keep its fixture small; without this the shipped default is asserted
+        // nowhere and could be lowered silently.
+        $this->assertSame(50000, config('sakip.audit.export_row_limit'));
+    }
+
+    #[Test]
     public function the_audit_export_caps_the_number_of_rows_it_materialises(): void
     {
         // One row over the documented ceiling must refuse, not silently

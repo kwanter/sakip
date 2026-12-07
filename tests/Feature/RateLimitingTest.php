@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\DerivesLimiterKeys;
 use Tests\TestCase;
 
 /**
@@ -23,6 +23,7 @@ use Tests\TestCase;
  */
 class RateLimitingTest extends TestCase
 {
+    use DerivesLimiterKeys;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -32,14 +33,6 @@ class RateLimitingTest extends TestCase
         RateLimiter::clear('login');
         RateLimiter::clear('api');
         RateLimiter::clear('api_strict');
-    }
-
-    /**
-     * Mirror the key ThrottleRequests derives for a named limiter.
-     */
-    private function limiterKey(string $limiterName, string $key): string
-    {
-        return md5($limiterName.$key);
     }
 
     private function attemptLogin(): TestResponse

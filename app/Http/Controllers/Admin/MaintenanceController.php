@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Services\BackupService;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -58,13 +60,13 @@ class MaintenanceController extends Controller
     public function clearCache()
     {
         try {
-            \Artisan::call('cache:clear');
-            \Artisan::call('config:clear');
-            \Artisan::call('route:clear');
-            \Artisan::call('view:clear');
+            Artisan::call('cache:clear');
+            Artisan::call('config:clear');
+            Artisan::call('route:clear');
+            Artisan::call('view:clear');
 
             Log::info('Application cache cleared', [
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return response()->json([
@@ -74,7 +76,7 @@ class MaintenanceController extends Controller
         } catch (\Exception $e) {
             Log::error('Cache clear failed', [
                 'error' => $e->getMessage(),
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return $this->handleError($e, redirectBack: false);
@@ -89,13 +91,13 @@ class MaintenanceController extends Controller
     public function optimizeApp()
     {
         try {
-            \Artisan::call('optimize');
-            \Artisan::call('config:cache');
-            \Artisan::call('route:cache');
-            \Artisan::call('view:cache');
+            Artisan::call('optimize');
+            Artisan::call('config:cache');
+            Artisan::call('route:cache');
+            Artisan::call('view:cache');
 
             Log::info('Application optimized', [
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return response()->json([
@@ -105,7 +107,7 @@ class MaintenanceController extends Controller
         } catch (\Exception $e) {
             Log::error('Application optimization failed', [
                 'error' => $e->getMessage(),
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return $this->handleError($e, redirectBack: false);
@@ -122,7 +124,7 @@ class MaintenanceController extends Controller
 
             // Log the backup action for audit trail
             AuditLog::create([
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'action' => 'database.backup.created',
                 'model_type' => 'Database',
                 'description' => "Database backup created: {$result['filename']}",
@@ -130,7 +132,7 @@ class MaintenanceController extends Controller
 
             Log::info('Database backup created', [
                 'filename' => $result['filename'],
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return response()->json([
@@ -142,7 +144,7 @@ class MaintenanceController extends Controller
         } catch (\Exception $e) {
             Log::error('Database backup failed', [
                 'error' => $e->getMessage(),
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
             ]);
 
             return $this->handleError($e, redirectBack: false);
@@ -164,7 +166,7 @@ class MaintenanceController extends Controller
 
         if (! in_array($filename, $allowedFiles, true)) {
             Log::warning("Unauthorized backup file access attempted: {$filename}", [
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'ip' => request()->ip(),
             ]);
 
@@ -179,7 +181,7 @@ class MaintenanceController extends Controller
 
         if ($realPath === false || strpos($realPath, $realBackupPath) !== 0) {
             Log::warning("Path traversal attempt blocked: {$filename}", [
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'ip' => request()->ip(),
             ]);
 
@@ -207,7 +209,7 @@ class MaintenanceController extends Controller
         // sanitizer was removable (F-03).
         if (! in_array($filename, $this->allowedBackupFiles($backupPath), true)) {
             Log::warning("Unauthorized backup delete attempted: {$filename}", [
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'ip' => request()->ip(),
             ]);
 
@@ -220,7 +222,7 @@ class MaintenanceController extends Controller
 
         if (unlink($filePath)) {
             AuditLog::create([
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'action' => 'database.backup.deleted',
                 'model_type' => 'Database',
                 'description' => "Database backup deleted: {$filename}",
@@ -280,11 +282,17 @@ class MaintenanceController extends Controller
         $allowed = [];
 
         foreach (BackupService::BACKUP_EXTENSIONS as $extension) {
+            // glob() also returns directories whose name carries the extension;
+            // filesize() on one is the dirent size, not a backup.
             $allowed = array_merge(
                 $allowed,
-                array_map('basename', glob($backupPath.'/*.'.$extension) ?: []),
+                array_map('basename', array_filter(glob($backupPath.'/*.'.$extension) ?: [], 'is_file')),
             );
         }
+
+        // download() and delete() sanitize the requested name before comparing,
+        // so only names that survive sanitization unchanged can ever be served.
+        $allowed = array_filter($allowed, fn ($name) => $this->sanitizeFilename($name) === $name);
 
         sort($allowed);
 
