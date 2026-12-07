@@ -1,0 +1,24 @@
+app/Http/Controllers/Admin/MaintenanceController.php
+  h_00672522f4dbdd 8-9,63-66,69,79,94-97,100,110,127,135,147,169,184,212,225,285-286,289,293-296
+tests/Feature/AdminMaintenanceBackupAccessTest.php
+  h_00672522f4dbdd 119-156
+tests/Feature/AuditExportAndPasswordPolicyTest.php
+  h_00672522f4dbdd 103-111
+tests/Feature/AuthenticationTest.php
+  h_00672522f4dbdd 7,10,12,17,32,51,112,127,151,166,182,197,203,232,247,263,278,283,300,305,322,368,384,407
+tests/Feature/RateLimitingTest.php
+  h_00672522f4dbdd 10,26
+tests/Support/DerivesLimiterKeys.php
+  h_00672522f4dbdd 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2c7e2d1cea0485a0e96e28840c4335cdbd13d427",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
