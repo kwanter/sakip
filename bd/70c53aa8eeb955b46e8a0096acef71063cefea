@@ -1,0 +1,20 @@
+CONSTRAINTS.md
+  h_00672522f4dbdd 35-62
+app/Http/Controllers/Admin/PermissionManagementController.php
+  h_00672522f4dbdd 35-44
+tests/Feature/PerformanceDataLockTest.php
+  h_00672522f4dbdd 14,261-351
+tests/Feature/ReportExportIsReadOnlyTest.php
+  h_00672522f4dbdd 76-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bd70c53aa8eeb955b46e8a0096acef71063cefea",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
