@@ -152,6 +152,19 @@ class PermissionManagementController extends Controller
         'validate',
         'viewCompliance',
         'withdraw',
+        // Policy ability names reached through authorize() calls (same
+        // name-match risk): AssessmentController, PerformanceMeasurementController,
+        // DataCollectionController, ReportController, UserPolicy, SakipAuditController
+        'assess',
+        'calculate',
+        'createData',
+        'generateFile',
+        'generateReport',
+        'grantPermissions',
+        'submitForApproval',
+        'updatePassword',
+        'view',
+        'viewStatistics',
     ];
 
     public function __construct()

@@ -14,10 +14,13 @@ use Tests\TestCase;
  * be minted by a Super Admin (or historically by a delegated manager) and
  * exchanged for unsupervised authority.
  *
- * This is the ALT-101 drift guard: it scans app/, routes/ and resources/views/
- * for ability literals (hasPermissionTo / hasPermission / hasAnyPermission /
- * Gate::define / can: middleware / ->can() / Blade @can, @cannot, @canany) and
- * asserts the reserved union covers them. When this test fails, extend
+ * This is the ALT-101 drift guard: it scans app/Policies, app/Providers,
+ * app/Http, resources/views and the route files for ability literals
+ * (hasPermissionTo / hasPermission / hasAnyPermission / Gate::define /
+ * authorize() / SakipAuthority::allows()/allowsAny() / can: middleware /
+ * ->can() / Blade @can, @cannot, @canany) and asserts the reserved union
+ * covers them. Ability strings built at runtime are outside its reach.
+ * When this test fails, extend
  * PermissionManagementController::RESERVED_POLICY_PERMISSION_NAMES with the
  * reported names and cite the consuming file in the constant docblock.
  */
@@ -46,6 +49,44 @@ class ReservedPermissionVocabularyTest extends TestCase
         );
     }
 
+    #[Test]
+    public function the_scanner_sees_authorize_and_reserved_authority_literals(): void
+    {
+        $literals = $this->scanAuthorityLiterals();
+
+        foreach (['view', 'updatePassword', 'sakip.admin'] as $expected) {
+            $this->assertContains($expected, $literals, "the scanner must see the {$expected} literal");
+        }
+    }
+
+    #[Test]
+    public function the_authority_pattern_reads_both_quote_styles_in_authorize_calls(): void
+    {
+        $sample = <<<'PHP'
+            $this->authorize('viewAny', Model::class);
+            $this->authorize("manage", $model);
+            SakipAuthority::allows($user, 'sakip.admin');
+            SakipAuthority::allowsAny($user, ['a', 'b']);
+            PHP;
+
+        preg_match_all(self::AUTHORITY_PATTERN, $sample, $matches, PREG_SET_ORDER);
+
+        $names = [];
+        foreach ($matches as $match) {
+            foreach (array_slice($match, 1) as $segment) {
+                foreach (str_getcsv((string) $segment) as $candidate) {
+                    if ($candidate === null || $candidate === '') {
+                        continue;
+                    }
+
+                    $names[] = trim($candidate, " \t'\"");
+                }
+            }
+        }
+
+        $this->assertSame(['viewAny', 'manage', 'sakip.admin', 'a', 'b'], $names);
+    }
+
     /**
      * Invoke the controller's private reservedPermissionNames() so the guard
      * and this guard-of-the-guard can never drift apart.
@@ -60,17 +101,25 @@ class ReservedPermissionVocabularyTest extends TestCase
     /**
      * @return list<string> sorted unique authority-bearing literals
      */
+    /**
+     * Every authority-bearing call shape the drift guard reads. Quoted
+     * ability names may use either quote style.
+     */
+    private const AUTHORITY_PATTERN =
+        '/hasAnyPermission\\(\\s*\\[([^\\]]*)\\]'.       // hasAnyPermission(['a', 'b'])
+        "|hasPermissionTo\\('([^']+)'\\)".               // hasPermissionTo('x')
+        "|hasPermission\\('([^']+)'\\)".                 // hasPermission('x')
+        "|Gate::define\\('([^']+)'".                     // Gate::define('x', ...)
+        "|->can\\('([^']+)'".                            // $user->can('x')
+        "|authorize\\(\\s*['\"]([^'\"]+)['\"]".         // $this->authorize('x', ...), Gate::authorize("x", ...)
+        '|SakipAuthority::allows(?:Any)?\\(\\s*\$[A-Za-z_]+,\\s*\\[?([^\\]\\)]*)'. // SakipAuthority::allows($user, 'x') / allowsAny($user, [...])
+        "|['\"]can:([a-zA-Z0-9\\-\\.]+)['\"]".          // middleware('can:x')
+        "|@can\\w*\\s*\\(\\s*'([^']+)'".                  // @can('x'), @cannot('x'), @canany('x')
+        '|@can\\w*\\s*\\(\\s*\\[([^\\]]*)\\]/';          // @canany(['a', 'b'])
+
     private function scanAuthorityLiterals(): array
     {
-        $pattern =
-            '/hasAnyPermission\\(\\s*\\[([^\\]]*)\\]'.       // hasAnyPermission(['a', 'b'])
-            "|hasPermissionTo\\('([^']+)'\\)".               // hasPermissionTo('x')
-            "|hasPermission\\('([^']+)'\\)".                 // hasPermission('x')
-            "|Gate::define\\('([^']+)'".                     // Gate::define('x', ...)
-            "|->can\\('([^']+)'".                            // $user->can('x')
-            "|['\"]can:([a-zA-Z0-9\\-\\.]+)['\"]".          // middleware('can:x')
-            "|@can\\w*\\s*\\(\\s*'([^']+)'".                  // @can('x'), @cannot('x'), @canany('x')
-            '|@can\\w*\\s*\\(\\s*\\[([^\\]]*)\\]/';          // @canany(['a', 'b'])
+        $pattern = self::AUTHORITY_PATTERN;
 
         $literals = [];
 
