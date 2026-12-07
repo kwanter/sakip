@@ -1,0 +1,20 @@
+app/Http/Controllers/Sakip/DataCollectionController.php
+  h_00672522f4dbdd 769
+app/Policies/PerformanceDataPolicy.php
+  h_00672522f4dbdd 58-61
+tests/Feature/LabelLocalizationTest.php
+  h_00672522f4dbdd 118-124
+tests/Feature/PerformanceDataLockTest.php
+  h_00672522f4dbdd 5-6,15,42-43,55,80-85,128-139,259-294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f80d64636d7f57947daf78c687f09932e4c4525f",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
