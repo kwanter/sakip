@@ -1,0 +1,16 @@
+resources/views/sakip/data-collection/show.blade.php
+  h_00672522f4dbdd 73-74,85
+tests/Feature/PerformanceDataLockTest.php
+  h_00672522f4dbdd 24-25,208-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1e1f2b3cb67a75201550f12d2dba6c982cf9412f",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
