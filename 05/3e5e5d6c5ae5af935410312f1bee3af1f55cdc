@@ -1,0 +1,23 @@
+CONSTRAINTS.md
+  s_cc66219e35a4ef::t_15d42e77a09b42 53
+tests/Feature/DataCollectionImportAndValidationTest.php
+  s_cc66219e35a4ef::t_8a00d1a1a322f5 158-218,224,226-230
+  s_cc66219e35a4ef::t_b6a7c57162b64f 5,225
+  s_cc66219e35a4ef::t_04305bd81dca7b 219-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "053e5e5d6c5ae5af935410312f1bee3af1f55cdc",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
