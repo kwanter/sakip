@@ -258,6 +258,28 @@ class PerformanceDataLockTest extends TestCase
     }
 
     #[Test]
+    public function a_draft_record_is_deleted_by_a_permitted_user(): void
+    {
+        // Every other destroy case in this suite is a refusal. Without a positive
+        // case, destroy() could regress to a permanent 403 and stay green.
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $record = $this->makeRecord('draft');
+
+        $this->actingAs($this->deleteManager)
+            ->delete(route('sakip.data-collection.destroy', $record))
+            ->assertRedirect(route('sakip.data-collection.index'));
+
+        $this->assertSoftDeleted('performance_data', ['id' => $record->id]);
+        $this->assertSame(
+            1,
+            AuditLog::withoutGlobalScopes()->where('action', 'DELETE')->count(),
+            'a successful delete must leave exactly one DELETE audit row',
+        );
+    }
+
+    #[Test]
     #[DataProvider('lockedDeleteProvider')]
     public function locked_records_cannot_be_deleted_without_removing_evidence_or_logging(string $status, string $actor): void
     {
@@ -288,7 +310,9 @@ class PerformanceDataLockTest extends TestCase
             'id' => $evidence->id,
             'deleted_at' => null,
         ]);
-        Storage::disk('local')->assertExists($path);
+        // Storage::disk() is annotated as the Filesystem contract, which does not
+        // declare assertExists(); the concrete FilesystemAdapter does.
+        $this->assertTrue(Storage::disk('local')->exists($path), 'evidence bytes must survive a refused delete');
         $this->assertSame($bytes, Storage::disk('local')->get($path));
         $this->assertSame(0, AuditLog::withoutGlobalScopes()->where('action', 'DELETE')->count());
     }

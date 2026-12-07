@@ -116,11 +116,23 @@ class LabelLocalizationTest extends TestCase
             'the profile must render dates as dd/mm/yyyy',
         );
         // Scan date-shaped text only: Faker names such as "Juliet Armstrong"
-        // contain month abbreviations and made a whole-page scan flaky.
+        // contain month abbreviations and made a whole-page scan flaky. The
+        // optional day covers "M d, Y" (toFormattedDateString) as well as "F Y".
+        $englishDate = '/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+(?:\d{1,2},?\s+)?\d{4}\b/';
+
         $this->assertDoesNotMatchRegularExpression(
-            '/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b/',
+            $englishDate,
             $html,
             'English month names must not appear in the rendered dates',
         );
+
+        // Guard the guard: a pattern that misses the shipped English formats
+        // would make the assertion above pass for the wrong reason.
+        foreach (['Jan 15, 2026', 'Dec 5, 2025', 'January 2026', 'Sept. 7, 2026', '15 Jan 2026'] as $leak) {
+            $this->assertMatchesRegularExpression($englishDate, $leak, "{$leak} must be treated as an English date");
+        }
+
+        // A proper name that merely starts with a month prefix must stay legal.
+        $this->assertDoesNotMatchRegularExpression($englishDate, 'Juliet Armstrong');
     }
 }

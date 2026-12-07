@@ -66,7 +66,9 @@ class RateLimitingTest extends TestCase
         $this->assertTrue(RateLimiter::tooManyAttempts($key, 5));
 
         // The route itself answers 429 once the budget is spent.
-        $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
+        /** @var User $user */
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $this->actingAs($user);
         $this->attemptLogin()->assertStatus(429);
     }
 
@@ -79,7 +81,10 @@ class RateLimitingTest extends TestCase
             RateLimiter::hit($key, 60);
         }
 
-        $this->assertGreaterThanOrEqual(60, RateLimiter::availableIn($key));
+        // availableIn() decrements with real time (timer - currentTime), so an exact
+        // 60 would fail on any run slow enough to tick a second. The header asserted
+        // below is what carries the value to the caller.
+        $this->assertGreaterThan(0, RateLimiter::availableIn($key));
 
         $response = $this->attemptLogin();
         $response->assertStatus(429);
@@ -89,6 +94,7 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function api_requests_are_rate_limited()
     {
+        /** @var User $user */
         $user = User::factory()->create(['email_verified_at' => now()]);
         $key = $this->limiterKey('api', $user->id);
 
@@ -110,10 +116,31 @@ class RateLimitingTest extends TestCase
         User::factory()->create(['email' => 'user1@example.com']);
         User::factory()->create(['email' => 'user2@example.com']);
 
-        RateLimiter::hit($this->limiterKey('login', 'user1@example.com|127.0.0.1'), 60);
+        $user1Key = $this->limiterKey('login', 'user1@example.com|127.0.0.1');
+        $user2Key = $this->limiterKey('login', 'user2@example.com|127.0.0.1');
 
-        $this->assertSame(1, RateLimiter::attempts($this->limiterKey('login', 'user1@example.com|127.0.0.1')));
-        $this->assertSame(0, RateLimiter::attempts($this->limiterKey('login', 'user2@example.com|127.0.0.1')));
+        RateLimiter::hit($user1Key, 60);
+
+        $this->assertSame(1, RateLimiter::attempts($user1Key));
+        $this->assertSame(0, RateLimiter::attempts($user2Key));
+
+        // Exhaust user1's budget, then prove the separation through the real route:
+        // the key must carry the email, not just the IP, or both accounts would share it.
+        for ($i = 0; $i < 5; $i++) {
+            RateLimiter::hit($user1Key, 60);
+        }
+
+        $this->assertSame(
+            429,
+            $this->post('/login', ['email' => 'user1@example.com', 'password' => 'wrongpassword'])->status(),
+            'user1 must be refused once its own budget is spent',
+        );
+
+        $this->assertNotEquals(
+            429,
+            $this->post('/login', ['email' => 'user2@example.com', 'password' => 'wrongpassword'])->status(),
+            'user2 must keep its own budget while user1 is refused',
+        );
     }
 
     #[Test]
@@ -145,6 +172,7 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function email_verification_resend_is_strictly_rate_limited()
     {
+        /** @var User $user */
         $user = User::factory()->create(['email_verified_at' => null]);
         $this->actingAs($user);
 
@@ -201,6 +229,7 @@ class RateLimitingTest extends TestCase
 
         // An authenticated user is not guest traffic: the limiter answers Limit::none() for a
         // resolved user, so the same IP keeps working on the same route.
+        /** @var User $user */
         $user = User::factory()->create(['email_verified_at' => now()]);
 
         for ($i = 0; $i < 5; $i++) {
@@ -215,15 +244,28 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function authenticated_user_can_bypass_guest_rate_limit()
     {
+        /** @var User $user */
         $user = User::factory()->create(['email_verified_at' => now()]);
 
-        // The route answers a redirect for a verified user, never a 429, while the guest budget
-        // for the same IP is already exhausted.
-        RateLimiter::hit($this->limiterKey('guest', '127.0.0.1'), 60);
+        // / is the route that carries throttle:guest (/sakip carries web,auth,verified only).
+        // Exhaust the whole budget, then prove a resolved user is neither refused nor counted.
+        $key = $this->limiterKey('guest', '127.0.0.1');
+
+        for ($i = 0; $i < 30; $i++) {
+            RateLimiter::hit($key, 60);
+        }
+
+        $this->assertSame(429, $this->get('/')->status(), 'the guest budget must be exhausted first');
 
         for ($i = 0; $i < 3; $i++) {
-            $this->assertNotEquals(429, $this->actingAs($user)->get('/sakip')->status());
+            $this->assertNotEquals(429, $this->actingAs($user)->get('/')->status());
         }
+
+        $this->assertSame(
+            30,
+            RateLimiter::attempts($key),
+            'an authenticated request must not consume the guest budget',
+        );
     }
 
     #[Test]

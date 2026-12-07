@@ -5,6 +5,14 @@
 @section('page-title', 'Laporan SAKIP')
 
 @section('content')
+@php
+    // One authority check for the whole page: the header trigger, the modal footer
+    // and each row must agree, or the page offers an action it cannot perform.
+    $pageReports = $reports ?? collect();
+    // Paginator::contains() is not real; the underlying collection is.
+    $canExportAny = $pageReports->getCollection()
+        ->contains(fn ($report) => Auth::user()->can('export', $report));
+@endphp
 <div class="container py-4">
     <!-- Page Header -->
     <div class="page-header">
@@ -20,10 +28,12 @@
                     <span class="ms-1">Buat Laporan</span>
                 </a>
                 @endcan
+                @if($canExportAny)
                 <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#exportModal">
                     <i class="fas fa-download"></i>
                     <span class="ms-1">Download</span>
                 </button>
+                @endif
                 <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#templateModal">
                     <i class="fas fa-file-contract"></i>
                     <span class="ms-1">Template</span>
@@ -228,13 +238,15 @@
                     </p>
                     @endif
                 </div>
-                @if(($reports ?? collect())->isNotEmpty())
+                @if($pageReports->isNotEmpty())
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    @if($canExportAny)
                     <button type="button" class="btn btn-primary" data-onclick="downloadSelectedReport()">
                         <i class="fas fa-download"></i>
                         <span class="ms-1">Unduh</span>
                     </button>
+                    @endif
                 </div>
                 @endif
             </div>

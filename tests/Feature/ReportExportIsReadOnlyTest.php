@@ -94,6 +94,7 @@ class ReportExportIsReadOnlyTest extends TestCase
 
         $report = $this->makeReport();
 
+        /** @var User $viewer */
         $viewer = User::factory()->create([
             'email_verified_at' => now(),
             'instansi_id' => $this->instansi->id,
@@ -105,7 +106,34 @@ class ReportExportIsReadOnlyTest extends TestCase
             ->assertOk()
             ->assertSee(route('sakip.reports.show', $report), false)
             ->assertDontSee(route('sakip.reports.export', ['report' => $report, 'format' => 'pdf']), false)
-            ->assertDontSee(route('sakip.reports.download', $report), false);
+            ->assertDontSee(route('sakip.reports.download', $report), false)
+            // The row was only half the surface: the header trigger and the modal
+            // footer offered the same action to the same actor.
+            ->assertDontSee('data-bs-target="#exportModal"', false)
+            ->assertDontSee('data-onclick="downloadSelectedReport()"', false);
+    }
+
+    #[Test]
+    public function the_index_offers_the_export_modal_to_an_actor_that_may_export(): void
+    {
+        Storage::fake('local');
+
+        $this->makeReport();
+
+        /** @var User $exporter */
+        $exporter = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $exporter->givePermissionTo(Permission::firstOrCreate(['name' => 'view-reports', 'guard_name' => 'web']));
+        // ReportPolicy::export() resolves 'sakip.reports.export' through
+        // SakipAuthority onto the seeded Assessor role family.
+        $exporter->assignRole('Assessor');
+
+        $this->actingAs($exporter)
+            ->get(route('sakip.reports.index'))
+            ->assertOk()
+            ->assertSee('data-bs-target="#exportModal"', false);
     }
 
     #[Test]

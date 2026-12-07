@@ -60,6 +60,19 @@ class ReservedPermissionVocabularyTest extends TestCase
     }
 
     #[Test]
+    public function the_scanner_reads_underscore_and_dotted_literals(): void
+    {
+        // The filter once rejected '_', so every sakip.evidence.* literal and every
+        // snake_case name was dropped before comparison while the class docblock
+        // claimed the scan was mechanically complete.
+        $literals = $this->scanAuthorityLiterals();
+
+        foreach (['sakip.evidence.bulk_upload', 'sakip.data_collector'] as $expected) {
+            $this->assertContains($expected, $literals, "the scanner must read the {$expected} literal");
+        }
+    }
+
+    #[Test]
     public function the_authority_pattern_reads_both_quote_styles_in_authorize_calls(): void
     {
         $sample = <<<'PHP'
@@ -150,9 +163,14 @@ class ReservedPermissionVocabularyTest extends TestCase
                         continue;
                     }
                     foreach (str_getcsv($segment) as $candidate) {
-                        $name = trim($candidate, " \t'\"");
+                        // The capture may open with the newline and indentation
+                        // that follow the bracket, so whitespace must be part of
+                        // the trim charlist; trimming only space/tab left the
+                        // newline in place and silently dropped every literal
+                        // whose array started on the next line.
+                        $name = trim($candidate, " \t\n\r\0\x0B'\"");
 
-                        if ($name === '' || str_contains($name, '$') || ! preg_match('/^[a-zA-Z0-9 .\-]+$/', $name)) {
+                        if ($name === '' || str_contains($name, '$') || ! preg_match('/^[a-zA-Z0-9 ._\-]+$/', $name)) {
                             continue; // dynamic or non-name segment
                         }
 
