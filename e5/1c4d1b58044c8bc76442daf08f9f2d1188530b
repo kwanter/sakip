@@ -1,0 +1,18 @@
+app/Http/Controllers/AccountSettingsController.php
+  h_00672522f4dbdd 8,34,37,41-45
+resources/views/sakip/settings/account.blade.php
+  h_00672522f4dbdd 181
+tests/Feature/AccountPasswordFormTest.php
+  h_00672522f4dbdd 88-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e51c4d1b58044c8bc76442daf08f9f2d1188530b",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
