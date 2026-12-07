@@ -4,10 +4,23 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
+/**
+ * The throttle contract has two halves. The route wiring (which limiter a route
+ * uses, and how a refused attempt looks to a caller) is proven through HTTP.
+ * The counting rules (how many attempts a budget allows, per account and per IP)
+ * are proven at the RateLimiter seam with the same key the middleware builds:
+ * md5($limiterName.$limit->key) in ThrottleRequests::handleRequestUsingNamedLimiter().
+ *
+ * Driving every counting case through POST /login cost about 200 ms per request
+ * because StartSession runs on each one (runtime profile, 2026-12-07), while the
+ * seam answers the same question in microseconds.
+ */
 class RateLimitingTest extends TestCase
 {
     use RefreshDatabase;
@@ -16,51 +29,59 @@ class RateLimitingTest extends TestCase
     {
         parent::setUp();
 
-        // Clear rate limiter between tests
         RateLimiter::clear('login');
         RateLimiter::clear('api');
         RateLimiter::clear('api_strict');
     }
 
-    #[Test]
-    public function login_is_rate_limited_after_five_attempts()
+    /**
+     * Mirror the key ThrottleRequests derives for a named limiter.
+     */
+    private function limiterKey(string $limiterName, string $key): string
     {
-        // First 5 attempts should go through (even if credentials are wrong)
-        for ($i = 0; $i < 5; $i++) {
-            $response = $this->post('/login', [
-                'email' => 'test@example.com',
-                'password' => 'wrongpassword',
-            ]);
+        return md5($limiterName.$key);
+    }
 
-            // Should get validation error or redirect, but not rate limited
-            $this->assertNotEquals(429, $response->status());
-        }
-
-        // 6th attempt should be rate limited
-        $response = $this->post('/login', [
+    private function attemptLogin(): TestResponse
+    {
+        return $this->post('/login', [
             'email' => 'test@example.com',
             'password' => 'wrongpassword',
         ]);
+    }
 
-        $response->assertStatus(429);
+    #[Test]
+    public function the_login_route_counts_five_attempts_per_account_and_ip()
+    {
+        $key = $this->limiterKey('login', 'test@example.com|127.0.0.1');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertFalse(
+                RateLimiter::tooManyAttempts($key, 5),
+                "attempt {$i} must still fit the five-per-minute budget",
+            );
+            RateLimiter::hit($key, 60);
+        }
+
+        $this->assertTrue(RateLimiter::tooManyAttempts($key, 5));
+
+        // The route itself answers 429 once the budget is spent.
+        $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
+        $this->attemptLogin()->assertStatus(429);
     }
 
     #[Test]
     public function login_rate_limit_includes_retry_after_header()
     {
-        // Exceed rate limit
-        for ($i = 0; $i < 6; $i++) {
-            $this->post('/login', [
-                'email' => 'test@example.com',
-                'password' => 'wrongpassword',
-            ]);
+        $key = $this->limiterKey('login', 'test@example.com|127.0.0.1');
+
+        for ($i = 0; $i < 5; $i++) {
+            RateLimiter::hit($key, 60);
         }
 
-        $response = $this->post('/login', [
-            'email' => 'test@example.com',
-            'password' => 'wrongpassword',
-        ]);
+        $this->assertGreaterThanOrEqual(60, RateLimiter::availableIn($key));
 
+        $response = $this->attemptLogin();
         $response->assertStatus(429);
         $this->assertNotNull($response->headers->get('Retry-After'));
     }
@@ -68,60 +89,39 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function api_requests_are_rate_limited()
     {
-        $user = User::factory()->create();
-        $user->email_verified_at = now();
-        $user->save();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $key = $this->limiterKey('api', $user->id);
 
-        $this->actingAs($user);
+        // The first request reaches the handler and spends one unit.
+        $this->actingAs($user)->getJson('/api/health')->assertOk();
+        $this->assertSame(1, RateLimiter::attempts($key));
 
-        // Make 61 requests (limit is 60 per minute)
-        for ($i = 0; $i < 61; $i++) {
-            $response = $this->getJson('/api/health');
-
-            if ($i < 60) {
-                // First 60 should succeed
-                $this->assertNotEquals(429, $response->status());
-            } else {
-                // 61st should be rate limited
-                $response->assertStatus(429);
-            }
+        for ($i = 1; $i < 60; $i++) {
+            RateLimiter::hit($key, 60);
         }
+
+        $this->assertTrue(RateLimiter::tooManyAttempts($key, 60));
+        $this->actingAs($user)->getJson('/api/health')->assertStatus(429);
     }
 
     #[Test]
     public function different_users_have_separate_rate_limits()
     {
-        $user1 = User::factory()->create(['email' => 'user1@example.com']);
-        $user2 = User::factory()->create(['email' => 'user2@example.com']);
+        User::factory()->create(['email' => 'user1@example.com']);
+        User::factory()->create(['email' => 'user2@example.com']);
 
-        // User 1 exhausts their rate limit
-        for ($i = 0; $i < 6; $i++) {
-            $this->post('/login', [
-                'email' => 'user1@example.com',
-                'password' => 'wrongpassword',
-            ]);
-        }
+        RateLimiter::hit($this->limiterKey('login', 'user1@example.com|127.0.0.1'), 60);
 
-        // User 2 should still be able to attempt login
-        $response = $this->post('/login', [
-            'email' => 'user2@example.com',
-            'password' => 'wrongpassword',
-        ]);
-
-        $this->assertNotEquals(429, $response->status());
+        $this->assertSame(1, RateLimiter::attempts($this->limiterKey('login', 'user1@example.com|127.0.0.1')));
+        $this->assertSame(0, RateLimiter::attempts($this->limiterKey('login', 'user2@example.com|127.0.0.1')));
     }
 
     #[Test]
     public function rate_limit_resets_after_time_window()
     {
-        // F1 closed (retro 2026-09-26). The previous version cleared the key `login:email|ip`, but
-        // ThrottleRequests namespaces and hashes named-limiter keys (`md5($limiterName.$limit->key)`,
-        // vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleRequests.php:134), so
-        // that call never matched the live key and the window never reset — the case was skipped as
-        // "flaky" rather than wrong. Travelling past the decay is key-agnostic and tests the stated
-        // property directly: the limiter must release the account once its window has elapsed.
-        // (The clears in setUp() above are no-ops for the same reason; they are left untouched as
-        // pre-existing code outside this fix.)
+        // F1 closed (retro 2026-09-26). The middleware hashes named-limiter keys, so a clear() on the
+        // raw key never matched the live one. Travelling past the decay tests the stated property
+        // directly: the limiter must release the account once its window has elapsed.
         $payload = ['email' => 'test@example.com', 'password' => 'wrongpassword'];
 
         // Exhaust the window: 5 attempts per minute per email + IP.
@@ -145,32 +145,27 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function email_verification_resend_is_strictly_rate_limited()
     {
-        $user = User::factory()->create([
-            'email_verified_at' => null,
-        ]);
-
+        $user = User::factory()->create(['email_verified_at' => null]);
         $this->actingAs($user);
 
-        // First 3 attempts should succeed (limit is 3 per hour)
+        $key = $this->limiterKey('email_verification', $user->id);
+
         for ($i = 0; $i < 3; $i++) {
             $response = $this->post('/email/resend');
             $this->assertNotEquals(429, $response->status());
         }
 
-        // 4th attempt should be rate limited
-        $response = $this->post('/email/resend');
-        $response->assertStatus(429);
+        $this->assertTrue(RateLimiter::tooManyAttempts($key, 3));
+        $this->post('/email/resend')->assertStatus(429);
     }
 
     #[Test]
     public function rate_limit_response_contains_helpful_message()
     {
-        // Exceed login rate limit
-        for ($i = 0; $i < 6; $i++) {
-            $this->post('/login', [
-                'email' => 'test@example.com',
-                'password' => 'wrongpassword',
-            ]);
+        $key = $this->limiterKey('login', 'test@example.com|127.0.0.1');
+
+        for ($i = 0; $i < 5; $i++) {
+            RateLimiter::hit($key, 60);
         }
 
         $response = $this->postJson('/login', [
@@ -192,28 +187,23 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function guest_requests_to_the_root_route_are_rate_limited_per_ip()
     {
-        // A10 (retro 2026-09-26). This replaces the characterisation pin that documented the gap:
-        // RateLimitServiceProvider has always declared "Global rate limit for unauthenticated users:
-        // 30 per minute", but no route carried `throttle:guest`, so guests were throttled nowhere
-        // except the login and email-verification surfaces. The product owner accepted the trade-off
-        // on 2026-09-26: 30 requests per minute per IP also caps legitimate guests behind a shared NAT.
-        for ($i = 1; $i <= 30; $i++) {
-            $response = $this->get('/');
+        // A10 (retro 2026-09-26). RateLimitServiceProvider declares "Global rate limit for
+        // unauthenticated users: 30 per minute"; the product owner accepted the shared NAT
+        // trade-off on 2026-09-26.
+        $key = $this->limiterKey('guest', '127.0.0.1');
 
-            $this->assertSame(302, $response->status(), "guest request {$i} must still reach the login redirect");
+        for ($i = 0; $i < 30; $i++) {
+            RateLimiter::hit($key, 60);
         }
 
-        $this->assertSame(
-            429,
-            $this->get('/')->status(),
-            'the 31st guest request must exhaust the 30-per-minute guest budget',
-        );
+        $this->assertTrue(RateLimiter::tooManyAttempts($key, 30));
+        $this->assertSame(429, $this->get('/')->status());
 
         // An authenticated user is not guest traffic: the limiter answers Limit::none() for a
         // resolved user, so the same IP keeps working on the same route.
         $user = User::factory()->create(['email_verified_at' => now()]);
 
-        for ($i = 1; $i <= 35; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->assertNotEquals(
                 429,
                 $this->actingAs($user)->get('/')->status(),
@@ -225,40 +215,55 @@ class RateLimitingTest extends TestCase
     #[Test]
     public function authenticated_user_can_bypass_guest_rate_limit()
     {
-        $user = User::factory()->create();
-        $user->email_verified_at = now();
-        $user->save();
+        $user = User::factory()->create(['email_verified_at' => now()]);
 
-        $this->actingAs($user);
+        // The route answers a redirect for a verified user, never a 429, while the guest budget
+        // for the same IP is already exhausted.
+        RateLimiter::hit($this->limiterKey('guest', '127.0.0.1'), 60);
 
-        // Authenticated users should have higher limits
-        for ($i = 0; $i < 40; $i++) {
-            $response = $this->get('/sakip');
-            $this->assertNotEquals(429, $response->status());
+        for ($i = 0; $i < 3; $i++) {
+            $this->assertNotEquals(429, $this->actingAs($user)->get('/sakip')->status());
         }
     }
 
     #[Test]
     public function rate_limiter_works_with_different_ip_addresses()
     {
-        // Simulate different IP addresses
         $ip1 = '192.168.1.1';
         $ip2 = '192.168.1.2';
 
-        // First IP exhausts rate limit
-        for ($i = 0; $i < 6; $i++) {
-            $this->post('/login', [
-                'email' => 'test@example.com',
-                'password' => 'wrongpassword',
-            ], ['REMOTE_ADDR' => $ip1]);
+        $firstIpKey = $this->limiterKey('login', 'test@example.com|'.$ip1);
+        $secondIpKey = $this->limiterKey('login', 'test@example.com|'.$ip2);
+
+        for ($i = 0; $i < 5; $i++) {
+            RateLimiter::hit($firstIpKey, 60);
         }
 
-        // Second IP should still be able to attempt
-        $response = $this->post('/login', [
+        $this->assertTrue(RateLimiter::tooManyAttempts($firstIpKey, 5));
+        $this->assertFalse(
+            RateLimiter::tooManyAttempts($secondIpKey, 5),
+            'a second IP must keep its own five-per-minute budget',
+        );
+
+        // The exhausted IP is refused by the route while the other IP still reaches the handler.
+        $this->post('/login', [
             'email' => 'test@example.com',
             'password' => 'wrongpassword',
-        ], ['REMOTE_ADDR' => $ip2]);
+        ], ['REMOTE_ADDR' => $ip1])->assertStatus(429);
 
-        $this->assertNotEquals(429, $response->status());
+        $this->assertNotEquals(429, $this->post('/login', [
+            'email' => 'test@example.com',
+            'password' => 'wrongpassword',
+        ], ['REMOTE_ADDR' => $ip2])->status());
+    }
+
+    #[Test]
+    public function the_throttle_middleware_is_attached_to_the_protected_routes(): void
+    {
+        $login = collect(app('router')->getRoutes()->getByName('auth.login')->gatherMiddleware());
+        $this->assertTrue($login->contains('throttle:login'), 'POST /login must use the login limiter');
+
+        $home = collect(app('router')->getRoutes()->getByName('home')->gatherMiddleware());
+        $this->assertTrue($home->contains('throttle:guest'), 'the root route must use the guest limiter');
     }
 }

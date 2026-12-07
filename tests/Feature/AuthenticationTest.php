@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -209,26 +210,23 @@ class AuthenticationTest extends TestCase
     #[Test]
     public function login_attempts_are_throttled()
     {
-        $user = User::factory()->create([
+        User::factory()->create([
             'email' => 'test@example.com',
             'password' => Hash::make('password123'),
         ]);
 
-        // Make 5 failed login attempts
+        // Spend the budget at the limiter seam; the six-request counting rule is pinned in
+        // RateLimitingTest, and StartSession makes each extra POST cost about 200 ms.
+        $key = md5('login'.'test@example.com|127.0.0.1');
+
         for ($i = 0; $i < 5; $i++) {
-            $this->post('/login', [
-                'email' => 'test@example.com',
-                'password' => 'wrongpassword',
-            ]);
+            RateLimiter::hit($key, 60);
         }
 
-        // 6th attempt should be throttled
-        $response = $this->post('/login', [
+        $this->post('/login', [
             'email' => 'test@example.com',
             'password' => 'wrongpassword',
-        ]);
-
-        $response->assertStatus(429);
+        ])->assertStatus(429);
     }
 
     #[Test]
