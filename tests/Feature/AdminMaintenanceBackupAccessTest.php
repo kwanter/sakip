@@ -104,12 +104,34 @@ class AdminMaintenanceBackupAccessTest extends TestCase
     {
         $filename = $this->makeBackupFile('sqlite');
 
-        $this->actingAs($this->superAdmin)
-            ->delete(route('admin.maintenance.backup.delete', ['filename' => $filename]))
-            ->assertOk()
-            ->assertJson(['success' => true]);
+        try {
+            $this->actingAs($this->superAdmin)
+                ->delete(route('admin.maintenance.backup.delete', ['filename' => $filename]))
+                ->assertOk()
+                ->assertJson(['success' => true]);
 
-        $this->assertFileDoesNotExist($this->backupDir.'/'.$filename);
+            $this->assertFileDoesNotExist($this->backupDir.'/'.$filename);
+        } finally {
+            $this->forgetBackupFile($filename);
+        }
+    }
+
+    #[Test]
+    public function the_maintenance_index_lists_only_files_the_allowlist_accepts(): void
+    {
+        $sqlite = $this->makeBackupFile('sqlite');
+        $text = $this->makeBackupFile('txt');
+
+        try {
+            $this->actingAs($this->superAdmin)
+                ->get(route('admin.maintenance.index'))
+                ->assertOk()
+                ->assertSee($sqlite, false)
+                ->assertDontSee($text, false);
+        } finally {
+            $this->forgetBackupFile($sqlite);
+            $this->forgetBackupFile($text);
+        }
     }
 
     #[Test]

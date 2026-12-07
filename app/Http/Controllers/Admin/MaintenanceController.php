@@ -33,19 +33,15 @@ class MaintenanceController extends Controller
         $backups = [];
 
         if (is_dir($backupPath)) {
-            $files = scandir($backupPath);
-            foreach ($files as $file) {
-                if ($file === '.' || $file === '..') {
-                    continue;
-                }
+            // Same allowlist as download and delete, so the list never offers
+            // a file those actions refuse (F-03).
+            foreach ($this->allowedBackupFiles($backupPath) as $file) {
                 $filePath = $backupPath.'/'.$file;
-                if (is_file($filePath)) {
-                    $backups[] = [
-                        'filename' => $file,
-                        'size' => $this->formatBytes(filesize($filePath)),
-                        'created_at' => date('Y-m-d H:i:s', filemtime($filePath)),
-                    ];
-                }
+                $backups[] = [
+                    'filename' => $file,
+                    'size' => $this->formatBytes(filesize($filePath)),
+                    'created_at' => date('Y-m-d H:i:s', filemtime($filePath)),
+                ];
             }
             // Sort by creation date (newest first)
             usort($backups, fn ($a, $b) => strtotime($b['created_at']) - strtotime($a['created_at']));
@@ -166,7 +162,7 @@ class MaintenanceController extends Controller
         // dashboard lists is always downloadable (F-03).
         $allowedFiles = $this->allowedBackupFiles($backupPath);
 
-        if (! in_array($filename, $allowedFiles)) {
+        if (! in_array($filename, $allowedFiles, true)) {
             Log::warning("Unauthorized backup file access attempted: {$filename}", [
                 'user_id' => auth()->id(),
                 'ip' => request()->ip(),
