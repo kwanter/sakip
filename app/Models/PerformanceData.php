@@ -261,7 +261,9 @@ class PerformanceData extends Model
      */
     public function withdraw(): bool
     {
-        $affected = static::withoutGlobalScopes()
+        // Only the tenant scope is dropped: SoftDeletes must keep a trashed
+        // row out of the compare-and-set.
+        $affected = static::withoutGlobalScope(InstansiScope::class)
             ->whereKey($this->getKey())
             ->where('status', 'submitted')
             ->update(['status' => 'draft', 'updated_by' => auth()->id()]);

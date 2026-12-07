@@ -222,6 +222,52 @@ class PerformanceDataWithdrawTest extends TestCase
 
         $this->assertFalse($record->withdraw());
         $this->assertSame('validated', $record->fresh()->status);
+        $this->assertSame(0, AuditLog::where('action', 'WITHDRAW')->count());
+    }
+
+    #[Test]
+    public function a_soft_deleted_submitted_record_is_not_withdrawn_by_a_stale_instance(): void
+    {
+        $record = $this->makeRecord('submitted');
+
+        PerformanceData::withoutGlobalScopes()->whereKey($record->getKey())->update(['deleted_at' => now()]);
+        $this->actingAs($this->owner);
+
+        $this->assertFalse($record->withdraw());
+
+        $row = PerformanceData::withoutGlobalScopes()->whereKey($record->getKey())->first();
+        $this->assertSame('submitted', $row->status);
+        $this->assertNotNull($row->deleted_at);
+    }
+
+    #[Test]
+    public function the_submitter_withdraws_even_when_someone_else_created_the_record(): void
+    {
+        $record = $this->makeRecord('submitted');
+        PerformanceData::withoutGlobalScopes()->whereKey($record->getKey())->update(['created_by' => $this->reviewer->id]);
+
+        $this->actingAs($this->owner)
+            ->post(route('sakip.data-collection.withdraw', $record))
+            ->assertRedirect();
+
+        $this->assertSame('draft', $record->fresh()->status);
+        $this->assertSame(1, AuditLog::where('action', 'WITHDRAW')->count());
+    }
+
+    #[Test]
+    public function withdrawing_keeps_the_last_submission_trail(): void
+    {
+        $record = $this->makeRecord('submitted');
+        $submittedAt = now()->subDay();
+        PerformanceData::withoutGlobalScopes()->whereKey($record->getKey())->update(['submitted_at' => $submittedAt]);
+
+        $this->actingAs($this->owner)
+            ->post(route('sakip.data-collection.withdraw', $record))
+            ->assertRedirect();
+
+        $record->refresh();
+        $this->assertSame($submittedAt->format('Y-m-d H:i:s'), $record->submitted_at->format('Y-m-d H:i:s'));
+        $this->assertSame($this->owner->id, $record->submitted_by);
     }
 
     #[Test]
