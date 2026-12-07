@@ -115,8 +115,12 @@ class LabelLocalizationTest extends TestCase
             $html,
             'the profile must render dates as dd/mm/yyyy',
         );
-        foreach (['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as $month) {
-            $this->assertStringNotContainsString($month, $html, "English month '{$month}' leaked into the profile page");
-        }
+        // Scan date-shaped text only: Faker names such as "Juliet Armstrong"
+        // contain month abbreviations and made a whole-page scan flaky.
+        $this->assertDoesNotMatchRegularExpression(
+            '/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}\b/',
+            $html,
+            'English month names must not appear in the rendered dates',
+        );
     }
 }

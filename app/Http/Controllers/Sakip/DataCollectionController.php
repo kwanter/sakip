@@ -766,6 +766,7 @@ class DataCollectionController extends Controller
      */
     public function destroy(Request $request, PerformanceData $performanceData)
     {
+        abort_unless($performanceData->isEditable(), 403, 'Data terkunci tidak dapat dihapus.');
         $this->authorize('delete', $performanceData);
 
         DB::beginTransaction();

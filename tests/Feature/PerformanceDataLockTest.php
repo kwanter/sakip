@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
+use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
@@ -10,6 +12,7 @@ use App\Models\Role;
 use App\Models\Target;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -36,6 +39,8 @@ class PerformanceDataLockTest extends TestCase
 
     private User $superAdmin;
 
+    private User $deleteManager;
+
     private PerformanceIndicator $indicator;
 
     protected function setUp(): void
@@ -47,6 +52,7 @@ class PerformanceDataLockTest extends TestCase
             'view-data-collection-forms',
             'enter-and-submit-data-records',
             'edit-own-data-submissions',
+            'manage-high-level-settings',
         ] as $name) {
             Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
         }
@@ -70,6 +76,12 @@ class PerformanceDataLockTest extends TestCase
             'instansi_id' => null,
         ]);
         $this->superAdmin->assignRole(Role::firstOrCreate(['name' => 'Super Admin'], ['guard_name' => 'web']));
+
+        $this->deleteManager = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $this->deleteManager->givePermissionTo('manage-high-level-settings');
 
         $this->indicator = PerformanceIndicator::factory()->create([
             'instansi_id' => $this->instansi->id,
@@ -110,6 +122,18 @@ class PerformanceDataLockTest extends TestCase
             'submitted is locked' => ['submitted'],
             'validated is locked' => ['validated'],
             'approved is locked' => ['approved'],
+        ];
+    }
+
+    public static function lockedDeleteProvider(): array
+    {
+        return [
+            'super admin cannot delete submitted record' => ['submitted', 'super-admin'],
+            'permission holder cannot delete submitted record' => ['submitted', 'permission-holder'],
+            'super admin cannot delete validated record' => ['validated', 'super-admin'],
+            'permission holder cannot delete validated record' => ['validated', 'permission-holder'],
+            'super admin cannot delete approved record' => ['approved', 'super-admin'],
+            'permission holder cannot delete approved record' => ['approved', 'permission-holder'],
         ];
     }
 
@@ -231,5 +255,41 @@ class PerformanceDataLockTest extends TestCase
             ->get(route('sakip.data-collection.show', $record))
             ->assertOk()
             ->assertSee('action="'.route('sakip.data-collection.destroy', $record).'"', false);
+    }
+
+    #[Test]
+    #[DataProvider('lockedDeleteProvider')]
+    public function locked_records_cannot_be_deleted_without_removing_evidence_or_logging(string $status, string $actor): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $record = $this->makeRecord($status);
+        $path = 'evidence_documents/'.$record->id.'.txt';
+        $bytes = 'evidence remains unchanged';
+        Storage::disk('local')->put($path, $bytes);
+        $evidence = EvidenceDocument::create([
+            'performance_data_id' => $record->id,
+            'file_name' => 'evidence.txt',
+            'file_path' => $path,
+            'file_type' => 'text/plain',
+            'file_size' => strlen($bytes),
+        ]);
+
+        $this->actingAs($actor === 'super-admin' ? $this->superAdmin : $this->deleteManager)
+            ->delete(route('sakip.data-collection.destroy', $record))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('performance_data', [
+            'id' => $record->id,
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('evidence_documents', [
+            'id' => $evidence->id,
+            'deleted_at' => null,
+        ]);
+        Storage::disk('local')->assertExists($path);
+        $this->assertSame($bytes, Storage::disk('local')->get($path));
+        $this->assertSame(0, AuditLog::withoutGlobalScopes()->where('action', 'DELETE')->count());
     }
 }

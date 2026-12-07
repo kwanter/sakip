@@ -55,6 +55,10 @@ class PerformanceDataPolicy
 
     public function delete(User $user, PerformanceData $performanceData)
     {
+        if (! $performanceData->isEditable()) {
+            return false;
+        }
+
         return $user->can('manage-high-level-settings')
             && $this->sameTenant($user, $performanceData->instansi_id);
     }
