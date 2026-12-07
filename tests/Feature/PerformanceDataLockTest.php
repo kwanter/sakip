@@ -21,7 +21,8 @@ use Tests\TestCase;
  * to draft and rejected; the guard must hold for Super Admin too, so it sits
  * outside Gate (spec-evidence-integrity-locking §4.2 step 4). The edit form
  * follows §4.6: a locked record redirects to its read-only detail page for
- * every actor, and the detail page omits the edit action by status.
+ * every actor, and the detail page omits the edit and delete actions by
+ * status (spec §4.6).
  */
 class PerformanceDataLockTest extends TestCase
 {
@@ -203,5 +204,32 @@ class PerformanceDataLockTest extends TestCase
             ->assertOk()
             ->assertDontSee('Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.')
             ->assertSee(route('sakip.data-collection.edit', $record), false);
+    }
+
+    #[Test]
+    #[DataProvider('lockedStatusProvider')]
+    public function the_detail_page_omits_the_delete_action_for_a_locked_record_even_for_super_admin(string $status): void
+    {
+        $record = $this->makeRecord($status);
+
+        // The destroy URL is a prefix of the validate and reject URLs, so the
+        // closing quote is what makes this assertion specific to the form.
+        $deleteFormAction = 'action="'.route('sakip.data-collection.destroy', $record).'"';
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('sakip.data-collection.show', $record))
+            ->assertOk()
+            ->assertDontSee($deleteFormAction, false);
+    }
+
+    #[Test]
+    public function the_detail_page_keeps_the_delete_action_for_an_editable_record_for_super_admin(): void
+    {
+        $record = $this->makeRecord('draft');
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('sakip.data-collection.show', $record))
+            ->assertOk()
+            ->assertSee('action="'.route('sakip.data-collection.destroy', $record).'"', false);
     }
 }

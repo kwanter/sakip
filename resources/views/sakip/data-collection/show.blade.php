@@ -70,6 +70,8 @@
         @endcan
         @endif
 
+        {{-- Status check on purpose: @can alone still passes for Super Admin on a locked record (spec §4.6). --}}
+        @if($data->isEditable())
         @can('delete', $data)
         <form action="{{ route('sakip.data-collection.destroy', $data) }}" method="POST" class="d-inline" data-confirm="Apakah Anda yakin ingin menghapus data ini?">
             @csrf
@@ -80,6 +82,7 @@
             </button>
         </form>
         @endcan
+        @endif
     </div>
 
     @php
