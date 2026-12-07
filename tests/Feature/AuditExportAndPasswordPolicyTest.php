@@ -104,7 +104,10 @@ class AuditExportAndPasswordPolicyTest extends TestCase
     public function the_audit_export_caps_the_number_of_rows_it_materialises(): void
     {
         // One row over the documented ceiling must refuse, not silently
-        // truncate: a partial compliance export is worse than none.
+        // truncate: a partial compliance export is worse than none. The
+        // ceiling is read from config, so a small value proves the same
+        // boundary without materialising 50,000 audited rows.
+        config(['sakip.audit.export_row_limit' => 200]);
         $limit = (int) config('sakip.audit.export_row_limit');
 
         $this->assertGreaterThan(0, $limit);

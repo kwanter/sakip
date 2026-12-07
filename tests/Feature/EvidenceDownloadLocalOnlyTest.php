@@ -15,22 +15,16 @@ use Tests\TestCase;
  * SECURITY (audit run-2, evidence-download.legacy-public-disk-fallback): the
  * routed evidence download serves from the private local disk only. A path
  * missing on the private disk is a 404 — the web-exposed public disk is never
- * a serving fallback. Policy authorization is unchanged.
+ * a serving fallback. Policy authorization is unchanged: the download policy
+ * translates the reserved sakip.* vocabulary onto seeded roles (SakipAuthority),
+ * so no dotted permission row is needed; denials are exercised through a user
+ * with no role at all.
  */
 class EvidenceDownloadLocalOnlyTest extends TestCase
 {
     use RefreshDatabase;
 
     protected $seed = false;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        // The download policy translates the reserved sakip.* vocabulary onto
-        // seeded roles (SakipAuthority), so no dotted permission row is needed
-        // here; denials are exercised through a user with no role at all.
-    }
 
     private function makeSuperAdmin(): User
     {
