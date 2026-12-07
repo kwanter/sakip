@@ -1,0 +1,20 @@
+tests/Feature/RateLimitingTest.php
+  s_9b998aed4a2b95::t_24d1e028eac07f 7,9,13-23,37-40,42-43,45-47,51,53-70,76-79,82,84,92-93,95-97,99-100,102-104,110-111,113,115-116,122-124,148,151-152,158-159,165-168,190-196,199-200,206,218,220-222,224-225,235-239,242-249,252-264,266
+  s_9b998aed4a2b95::t_b7f51a91565b39 267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dc1c24251fac8a0a9e8fd5d9e36e0bc3533b4a7f",
+  "prompts": {},
+  "sessions": {
+    "s_9b998aed4a2b95": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23f91-1015-7a10-bd36-c1ff38527e5e",
+        "model": "unknown"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
