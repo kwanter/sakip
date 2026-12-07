@@ -50,13 +50,7 @@
 > - `app/Policies/PerformanceDataPolicy.php`: **77.42 % → 75.76 %**, a **−1.66 pp lowering** by outcome 1. Cause: the new `return false;` status guard (line 59) is unreachable through HTTP, because `DataCollectionController::destroy()` aborts on the same condition first (spec §4.2 step 4, defence in depth). Remedy is a direct policy test, not a relaxed bar: `plan-refactor-ego-browser-audit-remediation-2.0.md` TASK-310 covers line 59 and restores the file to **78.79 %**. **This slice may not be called closed until that lands.**
 > - `app/Http/Controllers/Sakip/DataCollectionController.php`: **69.25 % → 69.28 %** — a rise, but the file was already below the floor at the merge base, so it is outcome 2, pre-existing debt. Its changed line (769) is covered 6×. Reaching the floor needs **+58 covered statements**; that is a standalone campaign, out of scope here.
 >
-> **`CON-002-DEBT` (pre-existing, tracked, not caused by any slice below).**
->
-> | File | Coverage at `920b930` | Floor | Statements short |
-> | --- | --- | --- | --- |
-> | `app/Http/Controllers/Sakip/DataCollectionController.php` | 69.25 % (706/1 019) | 75 % | +38 covered (was +58; measured **727/1 019 = 71.34 %** on 2026-12-07 after the 2.0 remediation slice) |
->
-> This row is a backlog entry, not a waiver: it does not exempt anyone from outcome 1 for the same file, and it must be struck once a campaign lifts the file over the floor. **Status 2026-12-07:** still below the floor at 71.34 %, still tracked.
+> **`CON-002-DEBT` (closed 2026-12-07).** Full-suite PCOV/Clover line coverage for `app/Http/Controllers/Sakip/DataCollectionController.php` rose from **727/1 019 (71.34 %)** to **830/1 019 (81.45 %)**. The controller meets the 75 % floor and the 80 % target. `DataCollectionImportAndValidationTest` exercises bulk CSV request validation, partial import, duplicate preservation, and import audit logging through the HTTP route.
 >
 > **What this record does not do.** It does not lower any threshold, does not redefine the target or floor, does not change the whole-`app/` ratchet, and does not retroactively approve the TASK-211 note in `plan-refactor-ego-browser-audit-remediation-1.0.md` that reported changed-line coverage as "complete". That note is corrected under TASK-315. §3 rule 5 remains in force.
 

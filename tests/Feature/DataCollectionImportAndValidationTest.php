@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\PerformanceData;
@@ -152,6 +153,79 @@ class DataCollectionImportAndValidationTest extends TestCase
                 'year' => (int) date('Y'),
             ])
             ->assertSessionHasErrors('instansi_id');
+    }
+
+    #[Test]
+    public function bulk_import_requires_a_csv_file_and_valid_year(): void
+    {
+        $this->actingAs($this->collectorA)
+            ->postJson(route('sakip.data-collection.bulk-import'), ['year' => 2019])
+            ->assertUnprocessable()
+            ->assertJsonPath('success', false)
+            ->assertJsonValidationErrors(['file', 'year']);
+
+        $this->assertDatabaseCount('performance_data', 0);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'IMPORT']);
+    }
+
+    #[Test]
+    public function bulk_import_saves_valid_rows_and_reports_rejected_rows_by_line(): void
+    {
+        $year = (int) date('Y');
+        PerformanceData::factory()->create([
+            'instansi_id' => $this->instansiA->id,
+            'performance_indicator_id' => $this->indicatorA->id,
+            'period' => "$year-01-01",
+            'actual_value' => 72,
+        ]);
+
+        $csv = <<<CSV
+            indicator_code,period,actual_value,notes
+            IK-VAL-A,$year-02-01,88,February result
+            UNKNOWN,$year-03-01,81,Unknown indicator
+            IK-VAL-A,$year-03-15,82,Invalid monthly period
+            IK-VAL-A,$year-01-01,99,Duplicate period
+            IK-VAL-A,$year-03-01
+            CSV;
+
+        $this->actingAs($this->collectorA)
+            ->post(route('sakip.data-collection.bulk-import'), [
+                'file' => UploadedFile::fake()->createWithContent('bulk-import.csv', $csv),
+                'year' => $year,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('errors', [
+                'Baris 3: Indikator dengan kode UNKNOWN tidak ditemukan.',
+                'Baris 4: Periode tidak valid untuk indikator ini.',
+                'Baris 5: Data untuk periode ini sudah ada. Gunakan fungsi update untuk memodifikasi.',
+            ]);
+
+        $this->assertDatabaseCount('performance_data', 2);
+        $this->assertDatabaseHas('performance_data', [
+            'performance_indicator_id' => $this->indicatorA->id,
+            'period' => "$year-01-01",
+            'actual_value' => 72,
+        ]);
+        $this->assertDatabaseHas('performance_data', [
+            'instansi_id' => $this->instansiA->id,
+            'performance_indicator_id' => $this->indicatorA->id,
+            'period' => "$year-02-01",
+            'actual_value' => 88,
+            'notes' => 'February result',
+            'status' => 'draft',
+            'created_by' => $this->collectorA->id,
+        ]);
+        // The bulk importer skips incomplete rows without adding an error.
+        $this->assertDatabaseMissing('performance_data', [
+            'performance_indicator_id' => $this->indicatorA->id,
+            'period' => "$year-03-01",
+        ]);
+
+        $audit = AuditLog::query()->where('action', 'IMPORT')->sole();
+        $this->assertSame($this->collectorA->id, $audit->user_id);
+        $this->assertSame($this->instansiA->id, $audit->instansi_id);
+        $this->assertSame(['imported_count' => 1, 'year' => $year], $audit->new_values);
     }
 
     #[Test]
