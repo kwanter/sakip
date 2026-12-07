@@ -254,4 +254,95 @@ class MasterDataInstitutionIsolationTest extends TestCase
             'sasaran_strategis_id' => $ownSasaran->id,
         ]);
     }
+
+    #[Test]
+    public function executive_can_update_own_strategic_objective_without_moving_it(): void
+    {
+        $own = $this->makeSasaran($this->instansiA, '-OWN-UPDATE');
+
+        $this->actingAs($this->executiveA)->put(route('sakip.sasaran-strategis.update', $own), [
+            'instansi_id' => $this->instansiA->id,
+            'kode_sasaran_strategis' => $own->kode_sasaran_strategis,
+            'nama_strategis' => 'Updated Own Objective',
+            'status' => 'aktif',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('sakip.sasaran-strategis.index'));
+
+        $this->assertDatabaseHas('sasaran_strategis', [
+            'id' => $own->id,
+            'instansi_id' => $this->instansiA->id,
+            'nama_strategis' => 'Updated Own Objective',
+        ]);
+    }
+
+    #[Test]
+    public function super_admin_can_move_a_program_with_a_parent_in_the_destination_institution(): void
+    {
+        $program = $this->makeProgram($this->instansiA, $this->makeSasaran($this->instansiA, '-MOVE-OLD'));
+        $destinationParent = $this->makeSasaran($this->instansiB, '-MOVE-NEW');
+        $originalYear = $program->tahun;
+        $superAdmin = User::factory()->create(['email_verified_at' => now(), 'instansi_id' => $this->instansiA->id]);
+        $superAdmin->assignRole(Role::firstOrCreate(['name' => 'Super Admin'], ['guard_name' => 'web']));
+        $this->assertTrue($superAdmin->hasVerifiedEmail());
+        $this->assertTrue($superAdmin->isAdmin());
+
+        $this->actingAs($superAdmin)->putJson(route('sakip.program.update', $program), [
+            'instansi_id' => $this->instansiB->id,
+            'sasaran_strategis_id' => $destinationParent->id,
+            'kode_program' => $program->kode_program,
+            'nama_program' => 'Authorized Destination Program',
+            'status' => 'aktif',
+            'tahun_mulai' => 2026,
+            'tahun_selesai' => 2027,
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('programs', [
+            'id' => $program->id,
+            'instansi_id' => $this->instansiB->id,
+            'sasaran_strategis_id' => $destinationParent->id,
+            'nama_program' => 'Authorized Destination Program',
+            'tahun' => $originalYear,
+        ]);
+    }
+
+    #[Test]
+    public function super_admin_cannot_move_a_program_with_a_parent_outside_the_destination_institution(): void
+    {
+        $originalParent = $this->makeSasaran($this->instansiA, '-MISMATCH');
+        $program = $this->makeProgram($this->instansiA, $originalParent);
+        $before = $program->only(['id', 'instansi_id', 'sasaran_strategis_id', 'nama_program', 'tahun']);
+        $superAdmin = User::factory()->create(['email_verified_at' => now(), 'instansi_id' => $this->instansiA->id]);
+        $superAdmin->assignRole(Role::firstOrCreate(['name' => 'Super Admin'], ['guard_name' => 'web']));
+        $this->assertTrue($superAdmin->hasVerifiedEmail());
+        $this->assertTrue($superAdmin->isAdmin());
+
+        $this->actingAs($superAdmin)->putJson(route('sakip.program.update', $program), [
+            'instansi_id' => $this->instansiB->id,
+            'sasaran_strategis_id' => $originalParent->id,
+            'kode_program' => $program->kode_program,
+            'nama_program' => 'Rejected Destination Program',
+            'status' => 'aktif',
+            'tahun_mulai' => 2026,
+            'tahun_selesai' => 2027,
+        ])->assertUnprocessable()->assertJsonValidationErrors('sasaran_strategis_id');
+
+        $this->assertDatabaseHas('programs', $before);
+    }
+
+    #[Test]
+    public function tenantless_executive_cannot_create_an_institution_owned_strategic_objective(): void
+    {
+        $actor = User::factory()->create(['email_verified_at' => now(), 'instansi_id' => null]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Executive'], ['guard_name' => 'web']));
+        $this->assertTrue($actor->hasVerifiedEmail());
+        $this->assertFalse($actor->isAdmin());
+
+        $this->actingAs($actor)->postJson(route('sakip.sasaran-strategis.store'), [
+            'instansi_id' => $this->instansiB->id,
+            'kode_sasaran_strategis' => 'SS-TENANTLESS-CREATE-MARKER',
+            'nama_strategis' => 'Rejected Tenantless Objective',
+            'status' => 'aktif',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('sasaran_strategis', ['kode_sasaran_strategis' => 'SS-TENANTLESS-CREATE-MARKER']);
+    }
 }
