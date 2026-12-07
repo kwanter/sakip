@@ -74,6 +74,43 @@ class ReportExportIsReadOnlyTest extends TestCase
     }
 
     #[Test]
+    public function the_download_branch_of_the_row_gate_is_authority_bound(): void
+    {
+        Storage::fake('local');
+
+        // file_path filled means $hasArtifact is true, so the row takes the
+        // download branch. That branch's can('download') check was never
+        // exercised while every fixture left file_path null.
+        $report = $this->makeReport(['file_path' => 'reports/quarterly.pdf']);
+
+        /** @var User $viewer */
+        $viewer = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $viewer->givePermissionTo(Permission::firstOrCreate(['name' => 'view-reports', 'guard_name' => 'web']));
+
+        $this->actingAs($viewer)
+            ->get(route('sakip.reports.index'))
+            ->assertOk()
+            ->assertDontSee(route('sakip.reports.download', $report), false);
+
+        // A holder of the download authority sees it on the same artifact.
+        /** @var User $downloader */
+        $downloader = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $downloader->givePermissionTo(Permission::firstOrCreate(['name' => 'view-reports', 'guard_name' => 'web']));
+        $downloader->assignRole('Assessor');
+
+        $this->actingAs($downloader)
+            ->get(route('sakip.reports.index'))
+            ->assertOk()
+            ->assertSee(route('sakip.reports.download', $report), false);
+    }
+
+    #[Test]
     public function opening_the_report_index_does_not_generate_a_file(): void
     {
         Storage::fake('local');

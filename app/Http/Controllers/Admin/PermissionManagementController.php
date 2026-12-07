@@ -32,6 +32,16 @@ class PermissionManagementController extends Controller
      * UserManagementController (admin.users.*), AdminSettingsController
      * (admin.settings.manage). Minting any of them via the store endpoint
      * would hand the creator unsupervised authority.
+     *
+     * Exemption: `manage-high-level-settings` is deliberately NOT reserved. It
+     * is a seeded permission that policies also use as a Gate ability (a
+     * High-Level Settings holder may delete performance data), so reserving it
+     * would break the seeder and the delegation ceiling that depends on it.
+     *
+     * Note on breadth: `view` is the broadest name in this set. It is reserved
+     * because UserManagementController calls authorize('view'), and a held
+     * permission named exactly `view` would satisfy the Spatie name-match for
+     * every model. No seeded permission uses that literal today.
      */
     private const RESERVED_POLICY_PERMISSION_NAMES = [
         // SakipDashboardPolicy branch gates

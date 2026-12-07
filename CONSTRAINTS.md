@@ -32,6 +32,34 @@
 > [!CAUTION]
 > **A5 decision record (product owner, 2026-09-26).** Line coverage is now measured in **two scopes**. The bar for **changed** code is unchanged (>= 80 % target / >= 75 % floor); the whole-`app/` figure is governed by a ratchet instead of an absolute floor. This supersedes the former single ">= 75 % over the whole suite" row, which had been reported *unverified* for four sessions and is unmeetable without a project-wide legacy campaign (99 of ~132 instrumented files sit at 0.0 %; PCOV *is* installed, so the number was never unknown — it is 8.8 %). This is a **scope change, not a lowering of the bar for changed code**; `CONSTRAINTS.md` §3 rule 5 still forbids lowering any threshold to conceal a regression. **A6 decision record (same date):** the full-suite runtime SLA above mirrors the Unit-suite shape and is set against the measured 12.21–12.37 s baseline. Branch coverage stays **unverified** until Xdebug is installed.
 
+> [!CAUTION]
+> **A-102 decision record (product owner, 2026-12-07). Coverage unit for changed files.**
+>
+> **Question settled.** The row above reads "Line coverage — changed files (diff scope) … read the **per-file rows** for the files a change touches". A reporting ambiguity allowed two readings to coexist: (i) *per-file rows*, the file's total line coverage, and (ii) *changed lines only*, the lines the diff touches. Measured on the `920b930..HEAD` slice, the two readings disagree on the same code: `DataCollectionController.php` is **69.28 %** per file but 1/1 on changed lines; `PerformanceDataPolicy.php` is **75.76 %** per file but 2/3 on changed lines.
+>
+> **Decision: reading (i), per-file rows.** The unit is the file's total line coverage as reported by the Clover/`--coverage` per-file row. This is what the table and the A5 record already say; no threshold and no scope changes. The changed-lines reading is **rejected**, because it scores a file's health by the size of the diff: a one-line edit to a 1 019-statement file reports 100 % while the file sits at 69 %, which is how a genuine coverage regression passed review unnoticed in this slice.
+>
+> **Enforcement, now mechanical and independent of the author's judgement.** For every file a change touches, compare the per-file line coverage at the merge base against the value at HEAD. Three outcomes:
+>
+> 1. **The change lowers a touched file's per-file coverage, and the file was already above the 75 % floor** — this is a regression. It must be restored to at least its merge-base value before the slice closes. A slice may not pay for new behaviour with another file's coverage.
+> 2. **The file was already below the 75 % floor at the merge base** — this is pre-existing debt, not a regression of this slice. The obligation is only that the change must not lower it further. The file is recorded in `CON-002-DEBT` below and is out of scope for the slice that merely touches it.
+> 3. **The change raises a touched file's coverage** — bar met, nothing to do.
+>
+> **Applied to `920b930..HEAD`.**
+>
+> - `app/Policies/PerformanceDataPolicy.php`: **77.42 % → 75.76 %**, a **−1.66 pp lowering** by outcome 1. Cause: the new `return false;` status guard (line 59) is unreachable through HTTP, because `DataCollectionController::destroy()` aborts on the same condition first (spec §4.2 step 4, defence in depth). Remedy is a direct policy test, not a relaxed bar: `plan-refactor-ego-browser-audit-remediation-2.0.md` TASK-310 covers line 59 and restores the file to **78.79 %**. **This slice may not be called closed until that lands.**
+> - `app/Http/Controllers/Sakip/DataCollectionController.php`: **69.25 % → 69.28 %** — a rise, but the file was already below the floor at the merge base, so it is outcome 2, pre-existing debt. Its changed line (769) is covered 6×. Reaching the floor needs **+58 covered statements**; that is a standalone campaign, out of scope here.
+>
+> **`CON-002-DEBT` (pre-existing, tracked, not caused by any slice below).**
+>
+> | File | Coverage at `920b930` | Floor | Statements short |
+> | --- | --- | --- | --- |
+> | `app/Http/Controllers/Sakip/DataCollectionController.php` | 69.25 % (706/1 019) | 75 % | +38 covered (was +58; measured **727/1 019 = 71.34 %** on 2026-12-07 after the 2.0 remediation slice) |
+>
+> This row is a backlog entry, not a waiver: it does not exempt anyone from outcome 1 for the same file, and it must be struck once a campaign lifts the file over the floor. **Status 2026-12-07:** still below the floor at 71.34 %, still tracked.
+>
+> **What this record does not do.** It does not lower any threshold, does not redefine the target or floor, does not change the whole-`app/` ratchet, and does not retroactively approve the TASK-211 note in `plan-refactor-ego-browser-audit-remediation-1.0.md` that reported changed-line coverage as "complete". That note is corrected under TASK-315. §3 rule 5 remains in force.
+
 ## 2. Verification Commands
 
 Run the focused test first, then the complete applicable quality gates (mirrors `.github/workflows/ci.yml`):

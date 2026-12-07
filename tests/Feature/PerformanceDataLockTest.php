@@ -11,6 +11,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Target;
 use App\Models\User;
+use App\Policies\PerformanceDataPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -255,6 +256,97 @@ class PerformanceDataLockTest extends TestCase
             ->get(route('sakip.data-collection.show', $record))
             ->assertOk()
             ->assertSee('action="'.route('sakip.data-collection.destroy', $record).'"', false);
+    }
+
+    /**
+     * TASK-101 named three actors; only Super Admin was asserted.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function lockRenderActorProvider(): array
+    {
+        return [
+            'owner sees no delete on submitted' => ['submitted', 'owner'],
+            'owner sees no delete on validated' => ['validated', 'owner'],
+            'owner sees no delete on approved' => ['approved', 'owner'],
+            'super admin sees no delete on submitted' => ['submitted', 'super-admin'],
+            'super admin sees no delete on validated' => ['validated', 'super-admin'],
+            'super admin sees no delete on approved' => ['approved', 'super-admin'],
+            'permission holder sees no delete on submitted' => ['submitted', 'permission-holder'],
+            'permission holder sees no delete on validated' => ['validated', 'permission-holder'],
+            'permission holder sees no delete on approved' => ['approved', 'permission-holder'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('lockRenderActorProvider')]
+    public function the_detail_page_omits_the_delete_action_for_every_actor(string $status, string $actor): void
+    {
+        $record = $this->makeRecord($status);
+
+        $user = match ($actor) {
+            'owner' => $this->collector,
+            'super-admin' => $this->superAdmin,
+            'permission-holder' => $this->deleteManager,
+        };
+
+        // The holder needs read access to reach the page at all; otherwise the
+        // 403 comes from view(), not from the delete lock this test proves.
+        $user->givePermissionTo(Permission::firstOrCreate(['name' => 'view-performance-data', 'guard_name' => 'web']));
+
+        $this->actingAs($user)
+            ->get(route('sakip.data-collection.show', $record))
+            ->assertOk()
+            ->assertDontSee('action="'.route('sakip.data-collection.destroy', $record).'"', false);
+    }
+
+    #[Test]
+    public function the_detail_page_keeps_the_delete_action_for_a_draft_for_all_authorized_actors(): void
+    {
+        $record = $this->makeRecord('draft');
+        $deleteFormAction = 'action="'.route('sakip.data-collection.destroy', $record).'"';
+
+        $this->deleteManager->givePermissionTo(
+            Permission::firstOrCreate(['name' => 'view-performance-data', 'guard_name' => 'web']),
+        );
+
+        foreach ([$this->superAdmin, $this->deleteManager] as $actor) {
+            $this->actingAs($actor)
+                ->get(route('sakip.data-collection.show', $record))
+                ->assertOk()
+                ->assertSee($deleteFormAction, false);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('lockedStatusProvider')]
+    public function the_delete_policy_refuses_a_locked_record_for_every_actor(string $status): void
+    {
+        // The controller guard aborts before authorize(), so this branch is only
+        // reachable by calling the policy directly. Without this test the
+        // `return false;` status guard is dead code to the coverage report
+        // (Clover count=0), which is how a -1.66 pp regression slipped through.
+        $record = $this->makeRecord($status);
+        $policy = new PerformanceDataPolicy;
+
+        $this->assertFalse($policy->delete($this->superAdmin, $record));
+        $this->assertFalse($policy->delete($this->deleteManager, $record));
+    }
+
+    #[Test]
+    public function the_delete_policy_allows_a_draft_for_an_authorized_actor_only(): void
+    {
+        $record = $this->makeRecord('draft');
+        $policy = new PerformanceDataPolicy;
+
+        $this->assertTrue($policy->delete($this->deleteManager, $record));
+
+        $outsider = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+
+        $this->assertFalse($policy->delete($outsider, $record));
     }
 
     #[Test]
