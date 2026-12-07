@@ -88,6 +88,27 @@ class ReportExportIsReadOnlyTest extends TestCase
     }
 
     #[Test]
+    public function the_index_offers_no_download_or_export_action_to_a_viewer_without_that_authority(): void
+    {
+        Storage::fake('local');
+
+        $report = $this->makeReport();
+
+        $viewer = User::factory()->create([
+            'email_verified_at' => now(),
+            'instansi_id' => $this->instansi->id,
+        ]);
+        $viewer->givePermissionTo(Permission::firstOrCreate(['name' => 'view-reports', 'guard_name' => 'web']));
+
+        $this->actingAs($viewer)
+            ->get(route('sakip.reports.index'))
+            ->assertOk()
+            ->assertSee(route('sakip.reports.show', $report), false)
+            ->assertDontSee(route('sakip.reports.export', ['report' => $report, 'format' => 'pdf']), false)
+            ->assertDontSee(route('sakip.reports.download', $report), false);
+    }
+
+    #[Test]
     public function downloading_a_report_without_a_stored_file_is_not_found_and_changes_nothing(): void
     {
         Storage::fake('local');

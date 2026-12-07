@@ -117,6 +117,10 @@
                                 : route('sakip.reports.export', ['report' => $report, 'format' => $fallbackFormat]);
                             $downloadTitle = $hasArtifact ? 'Unduh' : 'Buat berkas';
                             $downloadIcon = $hasArtifact ? 'fa-download' : 'fa-file-export';
+                            // The action matches the row state; the viewer still needs that action's authority.
+                            $canAct = $hasArtifact
+                                ? Auth::user()->can('download', $report)
+                                : Auth::user()->can('export', $report);
                         @endphp
                         <tr>
                             <td>
@@ -143,9 +147,11 @@
                                     <a href="{{ route('sakip.reports.show', $report) }}" class="btn btn-outline-primary" title="Lihat">
                                         <i class="fas fa-eye"></i>
                                     </a>
+                                    @if($canAct)
                                     <a href="{{ $downloadHref }}" class="btn btn-outline-primary" title="{{ $downloadTitle }}">
                                         <i class="fas {{ $downloadIcon }}"></i>
                                     </a>
+                                    @endif
                                     @if($report->status !== 'approved')
                                     @can('approve', $report)
                                     <form action="{{ route('sakip.reports.approve', $report) }}" method="POST" class="d-inline" data-confirm="Setujui laporan ini?">
