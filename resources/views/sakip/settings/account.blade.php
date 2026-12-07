@@ -178,7 +178,7 @@
                         @error('password')
                             <div class="error">{{ $message }}</div>
                         @enderror
-                        <div class="form-text">Minimal 8 karakter.</div>
+                        <div class="form-text">Minimal 12 karakter, memuat huruf besar, huruf kecil, angka, dan simbol.</div>
                     </div>
 
                     <div class="form-group">

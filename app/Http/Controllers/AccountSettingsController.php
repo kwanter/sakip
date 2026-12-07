@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 class AccountSettingsController extends Controller
 {
@@ -30,14 +31,18 @@ class AccountSettingsController extends Controller
         // SECURITY: Explicit authorization check to prevent account takeover
         $this->authorize('updatePassword', $user);
 
-        // Validate the request
+        // Validate the request (the application-wide policy, AppServiceProvider)
         $validator = Validator::make($request->all(), [
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'confirmed', Password::defaults()],
         ], [
             'current_password.required' => 'Kata sandi saat ini wajib diisi.',
             'password.required' => 'Kata sandi baru wajib diisi.',
-            'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.min' => 'Kata sandi baru minimal 12 karakter.',
+            'password.letters' => 'Kata sandi baru harus mengandung huruf.',
+            'password.mixed' => 'Kata sandi baru harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Kata sandi baru harus mengandung angka.',
+            'password.symbols' => 'Kata sandi baru harus mengandung simbol.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 

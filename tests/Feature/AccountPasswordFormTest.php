@@ -86,6 +86,23 @@ class AccountPasswordFormTest extends TestCase
     }
 
     #[Test]
+    public function an_eight_character_password_is_rejected_by_the_application_password_policy(): void
+    {
+        $user = $this->makeUser();
+
+        // Mixed case, number and symbol present: only the length rule fails.
+        $this->actingAs($user)
+            ->put(route('settings.password.update'), [
+                'current_password' => 'KataSandi#Lama1',
+                'password' => 'Sandi#12',
+                'password_confirmation' => 'Sandi#12',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('KataSandi#Lama1', $user->fresh()->password));
+    }
+
+    #[Test]
     public function a_get_request_is_not_accepted_on_the_update_route(): void
     {
         $user = $this->makeUser();
