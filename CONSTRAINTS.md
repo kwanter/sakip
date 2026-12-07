@@ -48,7 +48,7 @@
 > **Applied to `920b930..HEAD`.**
 >
 > - `app/Policies/PerformanceDataPolicy.php`: **77.42 % → 75.76 %**, a **−1.66 pp lowering** by outcome 1. Cause: the new `return false;` status guard (line 59) is unreachable through HTTP, because `DataCollectionController::destroy()` aborts on the same condition first (spec §4.2 step 4, defence in depth). Remedy is a direct policy test, not a relaxed bar: `plan-refactor-ego-browser-audit-remediation-2.0.md` TASK-310 covers line 59 and restores the file to **78.79 %**. **This slice may not be called closed until that lands.**
-> - `app/Http/Controllers/Sakip/DataCollectionController.php`: **69.25 % → 69.28 %** — a rise, but the file was already below the floor at the merge base, so it is outcome 2, pre-existing debt. Its changed line (769) is covered 6×. Reaching the floor needs **+58 covered statements**; that is a standalone campaign, out of scope here.
+> - `app/Http/Controllers/Sakip/DataCollectionController.php`: **69.25 % → 69.28 %** in the original slice. Line 769 was exercised six times. The controller needed **58 more covered statements** at that review, so outcome 2 recorded the shortfall as pre-existing debt. The closure record below reports the subsequent measurement.
 >
 > **`CON-002-DEBT` (closed 2026-12-07).** Full-suite PCOV/Clover line coverage for `app/Http/Controllers/Sakip/DataCollectionController.php` rose from **727/1 019 (71.34 %)** to **830/1 019 (81.45 %)**. The controller meets the 75 % floor and the 80 % target. `DataCollectionImportAndValidationTest` exercises bulk CSV request validation, partial import, duplicate preservation, and import audit logging through the HTTP route.
 >
