@@ -1,0 +1,14 @@
+tests/Feature/MasterDataInstitutionIsolationTest.php
+  h_00672522f4dbdd 257-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "344ca0a3fa45da1424c11e893efccac310d12df9",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
