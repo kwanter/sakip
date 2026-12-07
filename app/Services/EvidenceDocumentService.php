@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class EvidenceDocumentService
 {
@@ -35,6 +36,40 @@ class EvidenceDocumentService
     protected $maxFileSize = 10 * 1024 * 1024; // 10MB
 
     protected $uploadPath = 'evidence-documents';
+
+    /**
+     * Handle evidence file uploads
+     */
+    public function storePerformanceUploads(array $files, PerformanceData $performanceData): void
+    {
+        foreach ($files as $file) {
+            if ($file->isValid()) {
+                // SECURITY: Use UUID-based filename instead of predictable time() + uniqid()
+                // This prevents attackers from enumerating uploaded files
+                $filename =
+                    Str::uuid().'.'.$file->getClientOriginalExtension();
+                // Store on private disk so files are not web-accessible without auth
+                $path = $file->storeAs(
+                    'evidence_documents',
+                    $filename,
+                    'local',
+                );
+
+                $document = new EvidenceDocument([
+                    'performance_data_id' => $performanceData->id,
+                    'file_name' => $file->getClientOriginalName(),
+                    'file_path' => $path,
+                    'file_size' => $file->getSize(),
+                    'file_type' => $file->getClientMimeType(),
+                ]);
+                // Both instansi_id and uploaded_by are assigned server-side so
+                // tenant scoping and uploader attribution cannot be spoofed.
+                $document->instansi_id = $performanceData->instansi_id;
+                $document->uploaded_by = Auth::id();
+                $document->save();
+            }
+        }
+    }
 
     /**
      * Upload evidence document

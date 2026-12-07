@@ -11,6 +11,8 @@ use App\Models\PerformanceIndicator;
 use App\Models\Target;
 use App\Services\DataValidationService;
 use App\Services\DropdownCacheService;
+use App\Services\EvidenceDocumentService;
+use App\Services\PerformanceDataUpdateService;
 use App\Services\ReportGenerationService;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Data Collection Controller
@@ -333,7 +336,7 @@ class DataCollectionController extends Controller
     /**
      * Store performance data
      */
-    public function store(Request $request)
+    public function store(Request $request, EvidenceDocumentService $evidenceService)
     {
         $this->authorize('create', PerformanceData::class);
 
@@ -425,7 +428,7 @@ class DataCollectionController extends Controller
 
             // Handle evidence files
             if ($request->hasFile('evidence_files')) {
-                $this->handleEvidenceFiles(
+                $evidenceService->storePerformanceUploads(
                     $request->file('evidence_files'),
                     $performanceData,
                 );
@@ -612,153 +615,39 @@ class DataCollectionController extends Controller
     /**
      * Update performance data
      */
-    public function update(Request $request, PerformanceData $performanceData)
-    {
-        // CONTEXT.md "Status Dapat Edit": submitted, validated, and approved
-        // records are read-only. Checked here, outside Gate, so the Super Admin
-        // bypass in AppServiceProvider cannot reach the write path
-        // (spec-evidence-integrity-locking §4.2 step 4).
-        if (! $performanceData->isEditable()) {
-            abort(403, 'Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.');
-        }
-
-        $this->authorize('update', $performanceData);
-
-        $validator = Validator::make($request->all(), [
-            'actual_value' => 'required|numeric',
-            'target_value' => 'nullable|numeric',
-            'data_source' => 'nullable|string|max:255',
-            'collection_method' => 'nullable|string|max:100',
-            'status' => 'nullable|in:draft,submitted',
-            'evidence_files' => 'nullable|array|max:10',
-            'evidence_files.*' => 'nullable|file|max:10240|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
-            'existing_files' => 'nullable|array',
-            'existing_files.*' => 'exists:evidence_documents,id',
-            'delete_evidence' => 'nullable|array',
-            'delete_evidence.*' => 'uuid',
-            'notes' => 'nullable|string|max:1000',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Validasi gagal.',
-                    'errors' => $validator->errors(),
-                ],
-                422,
-            );
-        }
-
-        DB::beginTransaction();
+    public function update(
+        Request $request,
+        PerformanceData $performanceData,
+        PerformanceDataUpdateService $updateService,
+    ) {
         try {
-            $user = Auth::user();
-            $oldValues = $performanceData->toArray();
-            $newStatus = $request->input('status') === 'submitted' ? 'submitted' : 'draft';
-
-            $updateAttributes = [
-                'actual_value' => $request->get('actual_value'),
-                'notes' => $request->get('notes'),
-                'status' => $newStatus,
-                'validation_notes' => null,
-                'updated_by' => $user->id,
-            ];
-
-            if ($request->exists('data_source')) {
-                $updateAttributes['data_source'] = $request->input('data_source');
-            }
-            if ($request->exists('collection_method')) {
-                $updateAttributes['collection_method'] = $request->input('collection_method');
-            }
-            if ($newStatus === 'submitted') {
-                $updateAttributes['submitted_at'] = $performanceData->submitted_at ?? now();
-                $updateAttributes['submitted_by'] = $user->id;
-            }
-
-            // Update performance data. Only columns that exist on
-            // performance_data are written; achievement is derived on read
-            // (calculateAchievement()) rather than stored.
-            $performanceData->update($updateAttributes);
-
-            // Handle evidence files
-            if ($request->hasFile('evidence_files')) {
-                $this->handleEvidenceFiles(
-                    $request->file('evidence_files'),
-                    $performanceData,
-                );
-            }
-
-            // Handle existing files deletion
-            if ($request->has('existing_files')) {
-                $existingFileIds = $request->get('existing_files');
-                $filesToDelete = $performanceData
-                    ->evidenceDocuments()
-                    ->whereNotIn('id', $existingFileIds)
-                    ->get();
-
-                foreach ($filesToDelete as $file) {
-                    $this->deleteEvidenceFile($file);
-                }
-            }
-
-            // Handle marked draft evidence deletions scoped strictly to this record
-            if ($request->filled('delete_evidence')) {
-                $filesToDelete = $performanceData
-                    ->evidenceDocuments()
-                    ->where('status', 'draft')
-                    ->whereIn('id', $request->input('delete_evidence'))
-                    ->get();
-
-                foreach ($filesToDelete as $file) {
-                    $this->deleteEvidenceFile($file);
-                }
-            }
-
-            // Validate data quality
-            $validationResult = $this->validationService->validatePerformanceData(
-                $performanceData,
-            );
-
-            if (! $validationResult['is_valid']) {
-                $performanceData->update([
-                    'validation_notes' => json_encode($validationResult['errors']),
-                ]);
-            }
-
-            // Log the activity
-            AuditLog::create([
-                'user_id' => $user->id,
-                'instansi_id' => $user->instansi_id,
-                'action' => 'UPDATE',
-                'module' => 'SAKIP',
-                'description' => "Memperbarui data kinerja untuk indikator: {$performanceData->indicator->name}",
-                'old_values' => $oldValues,
-                'new_values' => $performanceData->fresh()->toArray(),
-            ]);
-
-            DB::commit();
-
+            $result = $updateService->update($request->user(), $performanceData->getKey(), $request->all());
+        } catch (ValidationException $e) {
             return response()->json([
-                'success' => true,
-                'message' => 'Data kinerja berhasil diperbarui.',
-                'data' => [
-                    'id' => $performanceData->id,
-                    'redirect' => route('sakip.data-collection.show', $performanceData),
-                    'validation_errors' => $validationResult['errors'] ?? [],
-                ],
-            ]);
+                'success' => false,
+                'message' => 'Validasi gagal.',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (AuthorizationException|ModelNotFoundException $e) {
+            throw $e;
         } catch (\Exception $e) {
-            DB::rollBack();
             \Log::error('Update performance data error: '.$e->getMessage());
 
-            return response()->json(
-                [
-                    'success' => false,
-                    'message' => 'Terjadi kesalahan saat memperbarui data kinerja.',
-                ],
-                500,
-            );
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat memperbarui data kinerja.',
+            ], 500);
         }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data kinerja berhasil diperbarui.',
+            'data' => [
+                'id' => $result['record_id'],
+                'redirect' => route('sakip.data-collection.show', $result['record_id']),
+                'validation_errors' => $result['validation_result']['errors'] ?? [],
+            ],
+        ]);
     }
 
     /**
@@ -1458,42 +1347,6 @@ class DataCollectionController extends Controller
             'total_data_entries' => $totalDataEntries,
             'pending_reviews' => $pendingReviews,
         ];
-    }
-
-    /**
-     * Handle evidence file uploads
-     */
-    private function handleEvidenceFiles(
-        $files,
-        PerformanceData $performanceData,
-    ) {
-        foreach ($files as $file) {
-            if ($file->isValid()) {
-                // SECURITY: Use UUID-based filename instead of predictable time() + uniqid()
-                // This prevents attackers from enumerating uploaded files
-                $filename =
-                    Str::uuid().'.'.$file->getClientOriginalExtension();
-                // Store on private disk so files are not web-accessible without auth
-                $path = $file->storeAs(
-                    'evidence_documents',
-                    $filename,
-                    'local',
-                );
-
-                $document = new EvidenceDocument([
-                    'performance_data_id' => $performanceData->id,
-                    'file_name' => $file->getClientOriginalName(),
-                    'file_path' => $path,
-                    'file_size' => $file->getSize(),
-                    'file_type' => $file->getClientMimeType(),
-                ]);
-                // Both instansi_id and uploaded_by are assigned server-side so
-                // tenant scoping and uploader attribution cannot be spoofed.
-                $document->instansi_id = $performanceData->instansi_id;
-                $document->uploaded_by = Auth::id();
-                $document->save();
-            }
-        }
     }
 
     /**

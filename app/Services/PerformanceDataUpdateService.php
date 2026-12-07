@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Services;
+
+use App\Constants\SystemRoles;
+use App\Models\AuditLog;
+use App\Models\PerformanceData;
+use App\Models\User;
+use App\Support\SakipAuthority;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use LogicException;
+
+class PerformanceDataUpdateService
+{
+    public function __construct(
+        private DataValidationService $validationService,
+        private EvidenceDocumentService $evidenceService,
+    ) {}
+
+    public function update(User $actor, string $performanceDataId, array $input): array
+    {
+        $connection = (new PerformanceData)->getConnection();
+        if ($connection->transactionLevel() !== 0) {
+            throw new LogicException('Performance data update requires an idle owner connection.');
+        }
+
+        $principal = Auth::user();
+        if (! $principal instanceof User || ! $principal->is($actor)) {
+            throw new AuthorizationException('Anda tidak berwenang mengubah data ini.');
+        }
+
+        return $connection->transaction(function () use ($principal, $performanceDataId, $input): array {
+            $record = PerformanceData::query()->lockForUpdate()->findOrFail($performanceDataId);
+            if (! $principal->hasRole(SystemRoles::SUPER_ADMIN)
+                && ($principal->instansi_id === null || $principal->instansi_id !== $record->instansi_id)) {
+                throw new AuthorizationException('Anda tidak berwenang mengubah data ini.');
+            }
+
+            $gate = Gate::forUser($principal);
+            $gate->authorize('view', $record);
+            if (! $record->isEditable()) {
+                throw new AuthorizationException('Data terkunci; perubahan tidak diizinkan.');
+            }
+            $gate->authorize('update', $record);
+
+            $validated = Validator::make($input, [
+                'actual_value' => 'required|numeric',
+                'data_source' => 'nullable|string|max:255',
+                'collection_method' => 'nullable|string|max:100',
+                'status' => 'nullable|in:draft,submitted',
+                'evidence_files' => 'nullable|array|max:10',
+                'evidence_files.*' => 'nullable|file|max:10240|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
+                'existing_files' => 'sometimes|array',
+                'existing_files.*' => 'required|uuid',
+                'existing_files_present' => ['sometimes', 'required', 'regex:/^1$/D'],
+                'notes' => 'nullable|string|max:1000',
+            ])->validate();
+
+            if (array_key_exists('existing_files', $validated) || isset($validated['existing_files_present'])) {
+                $retained = array_unique(array_map('strtolower', $validated['existing_files'] ?? []));
+                $removals = $record->evidenceDocuments()->pluck('id')->diff($retained);
+                if ($removals->isNotEmpty()) {
+                    if ($record->status !== 'draft' || ! SakipAuthority::allows($principal, 'sakip.admin')) {
+                        throw new AuthorizationException('Anda tidak berwenang menghapus bukti ini.');
+                    }
+
+                    throw ValidationException::withMessages([
+                        'existing_files' => 'Penghapusan bukti melalui ubah data belum tersedia.',
+                    ]);
+                }
+            }
+
+            $oldValues = $record->toArray();
+            $status = ($validated['status'] ?? null) === 'submitted' ? 'submitted' : 'draft';
+            $attributes = [
+                'actual_value' => $validated['actual_value'],
+                'status' => $status,
+                'updated_by' => $principal->id,
+            ];
+            foreach (['notes', 'data_source', 'collection_method'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $attributes[$field] = $validated[$field];
+                }
+            }
+            if ($status === 'submitted') {
+                $attributes['submitted_at'] = $record->submitted_at ?? now();
+                $attributes['submitted_by'] = $principal->id;
+            }
+            $record->update($attributes);
+
+            if (! empty($validated['evidence_files'])) {
+                $this->evidenceService->storePerformanceUploads(array_filter($validated['evidence_files']), $record);
+            }
+
+            $validation = $this->validationService->validatePerformanceData($record);
+            if (! $validation['is_valid']) {
+                $record->update(['validation_notes' => json_encode($validation['errors'])]);
+            }
+
+            AuditLog::create([
+                'user_id' => $principal->id,
+                'instansi_id' => $record->instansi_id,
+                'action' => 'UPDATE',
+                'module' => 'SAKIP',
+                'description' => 'Memperbarui data kinerja untuk indikator: '.$record->indicator->name,
+                'old_values' => $oldValues,
+                'new_values' => $record->fresh()->toArray(),
+            ]);
+
+            return [
+                'record_id' => $record->id,
+                'status' => $record->status,
+                'performance_percentage' => $record->calculateAchievement(),
+                'validation_result' => $validation,
+                'cleanup_status' => 'none',
+            ];
+        });
+    }
+}

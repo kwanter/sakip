@@ -12,11 +12,10 @@ use App\Models\Role;
 use App\Models\Target;
 use App\Models\User;
 use App\Policies\PerformanceDataPolicy;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\TestCase;
+use Tests\Support\EvidenceIntegrityTestCase;
 
 /**
  * REGRESSION (ego-browser QA 2026-12-04, F-02): a submitted record could still
@@ -28,12 +27,8 @@ use Tests\TestCase;
  * every actor, and the detail page omits the edit and delete actions by
  * status (spec §4.6).
  */
-class PerformanceDataLockTest extends TestCase
+class PerformanceDataLockTest extends EvidenceIntegrityTestCase
 {
-    use RefreshDatabase;
-
-    protected $seed = false;
-
     private Instansi $instansi;
 
     private User $collector;

@@ -38,7 +38,7 @@ class PerformanceDataPolicy
     public function update(User $user, PerformanceData $performanceData)
     {
         // CONTEXT.md "Status Dapat Edit": only draft and rejected records are
-        // writable. The controller repeats this check outside Gate so the
+        // writable. The update service repeats this check outside Gate so the
         // Super Admin bypass cannot reach the write path.
         if (! $performanceData->isEditable()) {
             return false;

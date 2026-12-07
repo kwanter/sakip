@@ -10,12 +10,11 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Target;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\EvidenceIntegrityTestCase;
 use Tests\Support\ParsesRenderedForms;
-use Tests\TestCase;
 
 /**
  * REGRESSION (ego-browser QA 2026-12-03, Phase 2 Tickets 005-006):
@@ -24,11 +23,9 @@ use Tests\TestCase;
  * ?indicator_id= prefill, dropped EvidenceDocument::$guarded['uploaded_by'],
  * and mismatched UI field names/relations across create, index, show, edit.
  */
-class DataCollectionWebFlowTest extends TestCase
+class DataCollectionWebFlowTest extends EvidenceIntegrityTestCase
 {
-    use ParsesRenderedForms, RefreshDatabase;
-
-    protected $seed = false;
+    use ParsesRenderedForms;
 
     private Instansi $instansiA;
 
@@ -236,7 +233,7 @@ class DataCollectionWebFlowTest extends TestCase
     }
 
     #[Test]
-    public function edit_renders_real_fields_and_update_persists_changes_and_deletes_marked_evidence(): void
+    public function edit_renders_real_fields_and_update_ignores_legacy_evidence_removals(): void
     {
         Storage::fake('local');
 
@@ -320,8 +317,11 @@ class DataCollectionWebFlowTest extends TestCase
         $this->assertSame('Koreksi data', $fresh->notes);
         $this->assertNotNull($fresh->submitted_at);
 
-        $this->assertSoftDeleted('evidence_documents', ['id' => $ownEvidence->id]);
-        Storage::disk('local')->assertMissing($ownEvidence->file_path);
+        $this->assertDatabaseHas('evidence_documents', [
+            'id' => $ownEvidence->id,
+            'deleted_at' => null,
+        ]);
+        Storage::disk('local')->assertExists($ownEvidence->file_path);
 
         $this->assertDatabaseHas('evidence_documents', [
             'id' => $foreignEvidence->id,

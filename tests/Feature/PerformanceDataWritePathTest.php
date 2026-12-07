@@ -8,9 +8,8 @@ use App\Models\PerformanceIndicator;
 use App\Models\Permission;
 use App\Models\Target;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\TestCase;
+use Tests\Support\EvidenceIntegrityTestCase;
 
 /**
  * SECURITY (audit run-3, perfdata-write-path): the data-collection write
@@ -22,10 +21,8 @@ use Tests\TestCase;
  * 'period' column the targets table never had. Every submission was a 500,
  * so no tenant stamp was ever exercised.
  */
-class PerformanceDataWritePathTest extends TestCase
+class PerformanceDataWritePathTest extends EvidenceIntegrityTestCase
 {
-    use RefreshDatabase;
-
     private Instansi $instansi;
 
     private User $user;
