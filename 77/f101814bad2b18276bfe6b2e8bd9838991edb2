@@ -1,0 +1,30 @@
+tests/Feature/EvidenceIntegrityTransactionsTest.php
+  s_cc66219e35a4ef::t_6ad6741d604cd3 27-85,87-118,126-131,137-141
+  s_cc66219e35a4ef::t_ee19f676f99341 86
+  s_cc66219e35a4ef::t_28cc23dda379bb 119-125,132-136
+app/Http/Controllers/Sakip/DataCollectionController.php
+  s_cc66219e35a4ef::t_d6503f805e06cf 5,626
+  s_cc66219e35a4ef::t_2c1e2f0e5360ac 627-630
+app/Services/PerformanceDataUpdateService.php
+  s_cc66219e35a4ef::t_2c1e2f0e5360ac 6,175,182-184,206-211
+app/Exceptions/UnknownCommitOutcomeException.php
+  s_cc66219e35a4ef::t_2c1e2f0e5360ac 1-7
+docs/ARCHITECTURE.md
+  s_cc66219e35a4ef::t_ee19f676f99341 88,215-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "77f101814bad2b18276bfe6b2e8bd9838991edb2",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
