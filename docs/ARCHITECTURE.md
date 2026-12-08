@@ -85,6 +85,7 @@ flowchart TD
 ├── app/                         # Application code (135 PHP files)
 │   ├── Constants/               # Status, ReportStatus, AssessmentStatus, SystemRoles, ValidationRules, Pagination
 │   ├── Console/Commands/        # AddSakipPermissions, CheckMissingClasses, RemoveTestUsers
+│   ├── Exceptions/              # UnknownCommitOutcomeException for uncertain evidence updates
 │   ├── Http/
 │   │   ├── Controllers/         # 31 files: Admin/, Auth/, Sakip/, plus top-level utility controllers
 │   │   ├── Middleware/          # SecurityHeadersMiddleware, SecureFileUploadMiddleware
@@ -211,6 +212,11 @@ php artisan test --coverage              # line coverage (PCOV is installed; bra
 - **Suite size (measured 2026-09-26):** **152 tests** — 89 named `test_*` plus 63 driven by the `#[Test]` attribute (doc-comment test metadata was migrated away, backlog F2) — with **732 assertions**, **0 skips** and **0 PHPUnit deprecations**. Unit: 57 tests in ~1.3 s (SLA < 10 s). Full suite: ~12.2–12.6 s (SLA < 15 s target / < 20 s hard).
 
 - **Existing public test seams** (patterns to reuse when adding tests):
+  - Evidence update commit outcome: `PerformanceDataUpdateService::update()`
+    owns its transaction and raises `UnknownCommitOutcomeException` when the
+    commit result cannot be confirmed. `EvidenceIntegrityTransactionsTest`
+    exercises the HTTP response and connection reuse with a real SQLite commit
+    and a separate observer connection.
   - Protected administrative User mutations (Slice 1, 2026-10-11):
     `UserPolicy::manageProtectedAccount()` supplies the target-only restriction
     shared by active update, deletion, role-assignment and permission-assignment

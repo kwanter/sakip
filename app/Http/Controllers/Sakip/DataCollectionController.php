@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Sakip;
 
+use App\Exceptions\UnknownCommitOutcomeException;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
@@ -622,6 +623,11 @@ class DataCollectionController extends Controller
     ) {
         try {
             $result = $updateService->update($request->user(), $performanceData->getKey(), $request->all());
+        } catch (UnknownCommitOutcomeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hasil penyimpanan belum dapat dipastikan. Muat ulang data untuk memeriksa perubahan sebelum mencoba lagi.',
+            ], 500);
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,

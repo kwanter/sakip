@@ -24,6 +24,121 @@ use Tests\Support\EvidenceIntegrityTestCase;
 
 class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
 {
+    public function test_lost_commit_confirmation_preserves_evidence_and_connection_reuse(): void
+    {
+        $disk = Storage::fake('local');
+        Log::spy();
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'actual_value' => 70, 'period' => now()->format('Y-m'),
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+        $document = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'original.pdf',
+            'file_path' => 'evidence_documents/original.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $disk->put($document->file_path, 'original bytes');
+        $deletionAttempts = [];
+        $observedDisk = \Mockery::mock($disk)->makePartial();
+        $observedDisk->shouldReceive('delete')->andReturnUsing(function ($path) use ($disk, &$deletionAttempts) {
+            $deletionAttempts[] = $path;
+
+            return $disk->delete($path);
+        });
+        Storage::set('local', $observedDisk);
+
+        $connection = $record->getConnection();
+        $this->assertSame(0, $connection->transactionLevel());
+        $originalPdo = $connection->getPdo();
+        $dsn = 'sqlite:'.$connection->getDatabaseName();
+        $observer = new \PDO($dsn);
+        $driver = new class($dsn) extends \PDO
+        {
+            public bool $armed = true;
+
+            public function commit(): bool
+            {
+                $committed = parent::commit();
+                if ($this->armed) {
+                    $this->armed = false;
+                    throw new \RuntimeException('Simulated lost commit confirmation');
+                }
+
+                return $committed;
+            }
+        };
+        $driver->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $driver->exec('PRAGMA foreign_keys = ON');
+        $connection->setPdo($driver);
+        $manager = app('db.transactions');
+
+        try {
+            $response = $this->putJson(route('sakip.data-collection.update', $record), [
+                'actual_value' => 85, 'existing_files' => [],
+                'evidence_files' => [UploadedFile::fake()->createWithContent('new.pdf', "%PDF-1.4\nnew evidence\n%%EOF\n")],
+            ]);
+            $response->assertStatus(500)->assertJsonPath('success', false);
+            $this->assertFalse($driver->armed);
+            $this->assertSame(0, $connection->transactionLevel());
+            $query = $observer->prepare('SELECT actual_value FROM performance_data WHERE id = ?');
+            $query->execute([$record->id]);
+            $this->assertSame(85.0, (float) $query->fetchColumn());
+            $query = $observer->prepare('SELECT id, file_path, deleted_at FROM evidence_documents WHERE performance_data_id = ?');
+            $query->execute([$record->id]);
+            $rows = collect($query->fetchAll(\PDO::FETCH_ASSOC));
+            $this->assertNotNull($rows->firstWhere('id', $document->id)['deleted_at']);
+            $new = $rows->first(fn ($row) => $row['id'] !== $document->id);
+            $this->assertNotNull($new);
+            $this->assertNull($new['deleted_at']);
+            $newPath = $new['file_path'];
+            $this->assertSame('original bytes', $disk->get($document->file_path));
+            $this->assertSame("%PDF-1.4\nnew evidence\n%%EOF\n", $disk->get($newPath));
+            $this->assertSame([], $deletionAttempts);
+            $query = $observer->prepare("SELECT action, COUNT(*) AS total FROM audit_logs WHERE action IN ('UPDATE', 'DELETE') GROUP BY action");
+            $query->execute();
+            $this->assertSame(['DELETE' => 1, 'UPDATE' => 1], collect($query->fetchAll(\PDO::FETCH_ASSOC))->mapWithKeys(fn ($row) => [$row['action'] => (int) $row['total']])->all());
+
+            $callbacks = 0;
+            $this->assertSame($manager, app('db.transactions'));
+            $connection->transaction(function () use ($connection, $actor, &$callbacks): void {
+                $connection->table('users')->where('id', $actor->id)->update(['name' => 'Independent marker']);
+                $connection->afterCommit(function () use (&$callbacks): void {
+                    $callbacks++;
+                });
+            });
+            $query = $observer->prepare('SELECT name FROM users WHERE id = ?');
+            $query->execute([$actor->id]);
+            $this->assertSame('Independent marker', $query->fetchColumn());
+            $this->assertSame(1, $callbacks);
+            $this->assertSame($driver, $connection->getPdo());
+            $this->assertSame($manager, app('db.transactions'));
+            $query = $observer->prepare('SELECT COUNT(*) FROM evidence_documents WHERE performance_data_id = ?');
+            $query->execute([$record->id]);
+            $this->assertSame(2, (int) $query->fetchColumn());
+            $query = $observer->query("SELECT COUNT(*) FROM audit_logs WHERE action IN ('UPDATE', 'DELETE')");
+            $this->assertSame(2, (int) $query->fetchColumn());
+            $this->assertSame([], $deletionAttempts);
+            $this->assertSame('original bytes', $disk->get($document->file_path));
+            $this->assertSame("%PDF-1.4\nnew evidence\n%%EOF\n", $disk->get($newPath));
+            $response->assertHeaderMissing('X-Evidence-Cleanup');
+            $response->assertHeaderMissing('X-Performance-Data-Status');
+            $response->assertJsonPath('message', 'Hasil penyimpanan belum dapat dipastikan. Muat ulang data untuk memeriksa perubahan sebelum mencoba lagi.');
+            Log::shouldHaveReceived('warning')->with('Evidence update commit outcome unknown', [
+                'parent_id' => $record->id,
+                'actor_id' => $actor->id,
+                'paths' => [['disk' => 'local', 'path' => $newPath]],
+            ])->once();
+        } finally {
+            $connection->setPdo($originalPdo);
+        }
+    }
+
     #[DataProvider('cleanupFailures')]
     public function test_failed_cleanup_reports_pending_and_other_removals_continue(string $failure): void
     {

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Constants\SystemRoles;
+use App\Exceptions\UnknownCommitOutcomeException;
 use App\Http\Middleware\SecureFileUploadMiddleware;
 use App\Models\AuditLog;
 use App\Models\EvidenceDocument;
@@ -171,15 +172,16 @@ class PerformanceDataUpdateService
                     'new_values' => $record->fresh()->toArray(),
                 ]);
 
-                $bodyCompleted = true;
-
-                return [
+                $result = [
                     'record_id' => $record->id,
                     'status' => $record->status,
                     'performance_percentage' => $record->calculateAchievement(),
                     'validation_result' => $validation,
                     'cleanup_status' => 'none',
                 ];
+                $bodyCompleted = true;
+
+                return $result;
             });
             // A successful outer transaction has already run after-commit callbacks.
             $result['cleanup_status'] = $cleanupStatus;
@@ -201,7 +203,12 @@ class PerformanceDataUpdateService
                     $this->logWarning('Evidence removal rolled back', $removal);
                 }
             } else {
-                $this->logWarning('Evidence update commit outcome unknown', ['parent_id' => $performanceDataId, 'actor_id' => $principal->id, 'paths' => $createdPaths]);
+                $this->logWarning('Evidence update commit outcome unknown', [
+                    'parent_id' => $performanceDataId,
+                    'actor_id' => $principal->id,
+                    'paths' => array_map(fn ($path) => ['disk' => 'local', 'path' => $path], $createdPaths),
+                ]);
+                throw new UnknownCommitOutcomeException('The transaction outcome is unknown.', 0, $e);
             }
             throw $e;
         }
