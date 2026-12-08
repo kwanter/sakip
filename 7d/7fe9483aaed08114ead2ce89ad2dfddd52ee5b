@@ -1,0 +1,43 @@
+plan/plan-evidence-integrity-locking.md
+  s_cc66219e35a4ef::t_f74144ac9e68c4 533-535
+  s_cc66219e35a4ef::t_d47493a978a916 558
+  s_cc66219e35a4ef::t_253a7ce17079c0 532,544,551-557
+  s_cc66219e35a4ef::t_5843763df2cc95 522
+  s_cc66219e35a4ef::t_d066e59aa419fd 536,540-543
+  s_cc66219e35a4ef::t_0bf233eb2496b4 547-550
+docs/evidence/evidence-integrity-phase2/locked-detail.json
+  s_cc66219e35a4ef::t_d778dbfad203ad 1-213
+tests/Browser/evidence-integrity-locked-detail.js
+  s_cc66219e35a4ef::t_3863bacb0d5e5b 13,16-18,50,95,138,145,171
+  s_cc66219e35a4ef::t_660b8d587f3370 111,150-155,162
+  s_cc66219e35a4ef::t_f74144ac9e68c4 1-12,14-15,19-43,51-94,96-110,112-119,121-137,139-144,146-148,156-161,164-170,172-177
+  s_cc66219e35a4ef::t_253a7ce17079c0 149
+  s_cc66219e35a4ef::t_bc63b4286753d5 44-49,120
+  s_cc66219e35a4ef::t_087916756392c3 163
+tests/Feature/PerformanceDataLockTest.php
+  s_cc66219e35a4ef::t_9f28083a372223 213
+resources/views/sakip/data-collection/show.blade.php
+  s_cc66219e35a4ef::t_2fac788a49f896 105
+docs/ARCHITECTURE.md
+  s_cc66219e35a4ef::t_93c1661c43890a 158
+  s_cc66219e35a4ef::t_253a7ce17079c0 290
+tests/Feature/EvidenceIntegrityLockedDetailTest.php
+  s_cc66219e35a4ef::t_660b8d587f3370 20
+  s_cc66219e35a4ef::t_709a9a0623ac9f 1-19,21-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d7fe9483aaed08114ead2ce89ad2dfddd52ee5b",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
