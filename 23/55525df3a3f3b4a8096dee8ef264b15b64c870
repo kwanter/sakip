@@ -1,0 +1,24 @@
+docs/evidence-integrity-phase2-verification.md
+  s_cc66219e35a4ef::t_b141d1e7a42fe3 13-14,18
+  s_cc66219e35a4ef::t_bf28f839782f50 1-12,15-17,19-45
+  s_cc66219e35a4ef::t_7edde5f7237a62 46-47
+plan/plan-evidence-integrity-locking.md
+  s_cc66219e35a4ef::t_7edde5f7237a62 563-564
+  s_cc66219e35a4ef::t_bf28f839782f50 560-562
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2355525df3a3f3b4a8096dee8ef264b15b64c870",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
