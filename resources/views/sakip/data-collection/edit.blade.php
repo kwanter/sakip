@@ -23,6 +23,17 @@
     <!-- Alert Section -->
     <div id="formAlert" class="d-none mb-3"></div>
 
+    @if(! empty($savedErrors))
+    <div id="savedErrors" class="alert alert-warning mb-3" role="alert">
+        <div class="fw-bold">Hasil validasi tersimpan dari penyimpanan terakhir</div>
+        <ul class="mb-0 mt-1">
+            @foreach($savedErrors as $savedError)
+                <li>{{ $savedError }}</li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
+
     @php
         $record = $data ?? $performanceData;
         $recordInstansiName = $record->instansi?->nama_instansi ?? $indicator?->instansi?->nama_instansi ?? '-';
@@ -33,9 +44,11 @@
     <!-- Form Card -->
     <div class="card">
         <div class="card-body">
-            <form action="{{ route('sakip.data-collection.update', $record) }}" method="POST" enctype="multipart/form-data" id="dataCollectionForm">
+            <form action="{{ route('sakip.data-collection.update', $record) }}" method="POST" enctype="multipart/form-data" id="dataCollectionForm" data-show-url="{{ route('sakip.data-collection.show', $record) }}">
                 @csrf
                 @method('PUT')
+                {{-- Multipart marker: an emptied retained list still encodes "remove all" (spec 4.6). --}}
+                <input type="hidden" name="existing_files_present" value="1">
 
                 <!-- Section: Informasi Dasar -->
                 <div class="form-section mb-4">
@@ -50,7 +63,6 @@
                                 <select id="indicator_id" class="form-select" disabled>
                                     <option value="{{ $record->performance_indicator_id }}">{{ $indicator?->code }} - {{ $indicator?->name ?? '-' }}</option>
                                 </select>
-                                <input type="hidden" name="indicator_id" value="{{ $record->performance_indicator_id }}">
                                 <div class="form-text">Indikator tidak dapat diubah setelah data dibuat</div>
                             </div>
                         </div>
@@ -60,7 +72,6 @@
                                 <select id="instansi_id" class="form-select" disabled>
                                     <option value="{{ $record->instansi_id }}">{{ $recordInstansiName }}</option>
                                 </select>
-                                <input type="hidden" name="instansi_id" value="{{ $record->instansi_id }}">
                                 <div class="form-text">Instansi tidak dapat diubah setelah data dibuat</div>
                             </div>
                         </div>
@@ -74,7 +85,6 @@
                             <div class="form-group mb-3">
                                 <label for="period" class="form-label">Periode</label>
                                 <input type="text" id="period" class="form-control" value="{{ $record->period }}" readonly>
-                                <input type="hidden" name="period" value="{{ $record->period }}">
                             </div>
                         </div>
                     </div>
@@ -104,6 +114,13 @@
                         </div>
                         <div class="col-md-6">
                             <div class="form-group mb-3">
+                                <div class="stat-label mb-1">Pencapaian</div>
+                                <p class="stat-value {{ ($achievement ?? 0) >= 100 ? 'text-success' : 'text-danger' }}">{{ $achievement !== null ? number_format($achievement, 1).'%' : '-' }}</p>
+                                <div class="form-text">Dihitung terhadap target tahunan resmi indikator</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
                                 <label for="data_source" class="form-label">Sumber Data</label>
                                 <input type="text" name="data_source" id="data_source" value="{{ old('data_source', $record->data_source ?? $indicator?->data_source ?? '') }}" class="form-control @error('data_source') is-invalid @enderror" placeholder="Contoh: Sistem Informasi, Laporan">
                                 @error('data_source')
@@ -124,6 +141,15 @@
                                     <option value="document_review" {{ $selectedMethod == 'document_review' ? 'selected' : '' }}>Telaah Dokumen</option>
                                 </select>
                                 @error('collection_method')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                <label for="collected_at" class="form-label">Tanggal Pengumpulan</label>
+                                <input type="date" name="collected_at" id="collected_at" value="{{ old('collected_at', $record->collected_at?->format('Y-m-d')) }}" class="form-control @error('collected_at') is-invalid @enderror">
+                                @error('collected_at')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
@@ -163,10 +189,14 @@
                                                 <small class="text-muted">{{ number_format(($evidence->file_size ?? 0) / 1024, 2) }} KB</small>
                                             </div>
                                         </div>
-                                        @if($evidence->status === 'draft')
-                                        <button type="button" class="btn btn-sm btn-outline-danger" data-remove-evidence="{{ $evidence->id }}">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
+                                        @if($canRemoveEvidence)
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input" type="checkbox" name="existing_files[]" value="{{ $evidence->id }}" id="keep_{{ $evidence->id }}" checked>
+                                            <label class="form-check-label small" for="keep_{{ $evidence->id }}">Dipertahankan</label>
+                                        </div>
+                                        @else
+                                        {{-- Collectors keep every old attachment: a hidden retained UUID they cannot untick (spec 4.6). --}}
+                                        <input type="hidden" name="existing_files[]" value="{{ $evidence->id }}">
                                         @endif
                                     </div>
                                 </div>
@@ -202,11 +232,11 @@
                         <span class="ms-1">Batal</span>
                     </a>
                     <div class="btn-group">
-                        <button type="submit" name="status" value="draft" class="btn btn-secondary">
+                        <button type="submit" name="intent" value="save_draft" class="btn btn-secondary">
                             <i class="fas fa-save"></i>
                             <span class="ms-1">Simpan Draft</span>
                         </button>
-                        <button type="submit" name="status" value="submitted" class="btn btn-primary">
+                        <button type="submit" name="intent" value="submit" class="btn btn-primary">
                             <i class="fas fa-paper-plane"></i>
                             <span class="ms-1">Kirim Validasi</span>
                         </button>
@@ -328,19 +358,19 @@
 
     const form = document.getElementById('dataCollectionForm');
     const formAlert = document.getElementById('formAlert');
-    let submittedStatus = 'draft';
+    let submittedIntent = '';
 
-    form.querySelectorAll('button[type="submit"][name="status"]').forEach((btn) => {
+    form.querySelectorAll('button[type="submit"][name="intent"]').forEach((btn) => {
         btn.addEventListener('click', function() {
-            submittedStatus = this.value;
+            submittedIntent = this.value;
         });
     });
 
-    function showFormAlert(message, messages = []) {
+    function showFormAlert(message, messages = [], kind = 'alert-danger', detailLink = null) {
         while (formAlert.firstChild) {
             formAlert.removeChild(formAlert.firstChild);
         }
-        formAlert.className = 'alert alert-danger mb-3';
+        formAlert.className = 'alert ' + kind + ' mb-3';
         formAlert.setAttribute('role', 'alert');
 
         const title = document.createElement('div');
@@ -358,13 +388,27 @@
             });
             formAlert.appendChild(list);
         }
+
+        if (detailLink) {
+            const link = document.createElement('a');
+            link.href = detailLink;
+            link.className = 'alert-link';
+            link.textContent = 'Lihat detail data';
+            formAlert.appendChild(link);
+        }
     }
+
+    const submitButtons = Array.from(form.querySelectorAll('button[type="submit"]'));
 
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
+        // FormData does not reliably carry the pressed button, so the intent is
+        // taken from the submitter; an Enter-key submission falls back to the draft.
+        const intent = submittedIntent || (e.submitter && e.submitter.value) || 'save_draft';
         const formData = new FormData(form);
-        const statusValue = (e.submitter && e.submitter.value) ? e.submitter.value : submittedStatus;
-        formData.set('status', statusValue);
+        formData.set('intent', intent);
+
+        submitButtons.forEach((btn) => { btn.disabled = true; });
 
         try {
             const response = await fetch(form.getAttribute('action'), {
@@ -375,13 +419,31 @@
                 },
                 body: formData
             });
-            const payload = await response.json();
+            // A 419 or 413 answer is an HTML page, not the JSON contract.
+            const payload = (response.headers.get('Content-Type') || '').includes('json')
+                ? await response.json()
+                : {};
 
             if (response.ok && payload.success) {
-                const targetUrl = (payload.data && payload.data.redirect)
-                    ? payload.data.redirect
-                    : '{{ route('sakip.data-collection.show', $record) }}';
-                window.location.href = targetUrl;
+                const status = response.headers.get('X-Performance-Data-Status');
+                const cleanup = response.headers.get('X-Evidence-Cleanup');
+                if (status === 'submitted') {
+                    window.location.href = (payload.data && payload.data.redirect) || form.dataset.showUrl;
+                    return;
+                }
+                const savedErrors = (payload.data && Array.isArray(payload.data.validation_errors))
+                    ? payload.data.validation_errors.slice()
+                    : [];
+                if (cleanup === 'pending') {
+                    savedErrors.push('Penghapusan berkas bukti belum selesai dan akan dicoba ulang secara terkendali.');
+                }
+                showFormAlert(
+                    intent === 'submit'
+                        ? 'Perubahan disimpan sebagai draf. Pengiriman validasi menunggu hasil validasi yang bersih.'
+                        : 'Draf berhasil disimpan.',
+                    savedErrors,
+                    'alert-success'
+                );
                 return;
             }
 
@@ -393,25 +455,17 @@
                     }
                 });
             }
-            showFormAlert(payload.message || 'Terjadi kesalahan saat memperbarui data kinerja.', errorMessages);
+            // A 403 offers the read-only detail; a 500 message is shown, never replayed.
+            showFormAlert(
+                payload.message || 'Terjadi kesalahan saat memperbarui data kinerja.',
+                errorMessages,
+                response.status === 403 ? 'alert-warning' : 'alert-danger',
+                response.status === 403 ? form.dataset.showUrl : null
+            );
         } catch (err) {
             showFormAlert('Terjadi kesalahan jaringan saat memperbarui data kinerja.');
-        }
-    });
-
-    document.addEventListener('click', function(e) {
-        const removeBtn = e.target.closest('[data-remove-evidence]');
-        if (!removeBtn) return;
-
-        const evidenceId = removeBtn.dataset.removeEvidence;
-        if (confirm('Apakah Anda yakin ingin menghapus dokumen ini?')) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'delete_evidence[]';
-            input.value = evidenceId;
-            form.appendChild(input);
-
-            removeBtn.closest('.col-md-6')?.remove();
+        } finally {
+            submitButtons.forEach((btn) => { btn.disabled = false; });
         }
     });
 </script>

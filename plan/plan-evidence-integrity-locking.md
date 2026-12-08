@@ -411,18 +411,57 @@ graph TD
   `resources/views/sakip/data-collection/show.blade.php`,
   `app/Http/Controllers/Sakip/DataCollectionController.php`,
   `tests/Feature/EvidenceIntegrityPresentationTest.php`.
-- [ ] **RED:** Pin form bindings, explicit submitter intent, Enter-key draft,
+- [x] **RED:** Pin form bindings, explicit submitter intent, Enter-key draft,
   omission versus empty retained list, and save-result/GET parity with the
   official Target. For absent and zero Target, assert null and a dash. Use
   a reproducible browser case for FormData and the rendered response states.
-- [ ] **GREEN:** Consume the verified PUT response in the existing form,
+  Recorded 2026-12-07 against `81617b6`. `EvidenceIntegrityPresentationTest`
+  (level-zero harness, DOM reads of the rendered HTML): 7 cases fail at the
+  contract, 51 assertions. The marker `existing_files_present` is absent
+  (L46); the first submit button is `status`, not `intent` (L91); a Super
+  Admin gets no `existing_files[]` checkboxes (L120); the edit page renders
+  no achievement while the show page already agrees with the saved result
+  (L164, three target variants); saved server errors are not rendered on the
+  next edit (L179). Assertions after each first failure still await GREEN.
+  **Browser case** `tests/Browser/evidence-integrity-edit-form.js` (new
+  directory; map it in `docs/ARCHITECTURE.md` at GREEN), run on an isolated
+  SQLite file and `artisan serve` on port 8199, report in
+  `/tmp/sakip-008-browser.json`: buttons are `status=draft` / `status=submitted`,
+  no marker or retained-list controls, hidden `indicator_id`/`instansi_id`/
+  `period` still sent, no achievement on edit, Enter sends `status=draft`.
+  Pressing **Kirim Validasi** answered `X-Performance-Data-Status: draft`, showed
+  "Data kinerja berhasil diperbarui." and landed on the detail page with
+  **Status Validasi: Draft**: the submit intent never reaches the service.
+  RED checkpoint reached; production edits await the GREEN approval.
+- [x] **GREEN:** Consume the verified PUT response in the existing form,
   render the shared achievement result and saved
   errors, and show the cleanup warning and submission state. Use the existing
   CSP nonce and render localized errors safely.
-- [ ] **VERIFY:** `php artisan test --filter=EvidenceIntegrityPresentationTest`;
+  GREEN done. `edit.blade.php` sends `intent` (`save_draft` first, so Enter
+  saves a draft), the `existing_files_present` marker, the retained UUIDs
+  (hidden for collectors, untickable checkboxes only for deletion authority
+  on a draft parent) and `collected_at`; `status`, `delete_evidence[]`,
+  `indicator_id`, `instansi_id` and `period` are gone. The handler reads the
+  status and cleanup headers, disables both buttons while pending, navigates
+  only on `submitted`, and shows the saved errors, the cleanup warning, a 403
+  link to the read-only detail and the 500 message without a replay; a
+  non-JSON answer (419, 413) shows the generic update error instead of a
+  network error. `show`
+  and `edit` take the achievement from
+  `PerformanceDataUpdateService::performancePercentage()`. Two RED
+  corrections: the marker XPath lacked `@`, and the fixture indicator needs
+  `measurement_type = percentage` for the real validator to cap at 100.
+- [x] **VERIFY:** `php artisan test --filter=EvidenceIntegrityPresentationTest`;
   run `DataCollectionWebFlowTest`, build assets and save editable-form
   browser evidence on isolated data. Include uploads, both buttons, Enter,
   the empty marker and the pending-cleanup warning.
+  Verified: presentation suite 7 passed (83 assertions), the eight affected
+  Feature files 82 passed (494), full suite 680 passed (4576) in 26.57 s,
+  Pint clean, `vite build` clean. Browser case on the isolated server: both
+  intent buttons, Enter sends `save_draft`, marker present, two retained
+  UUIDs, no obsolete controls, achievement `150.0%` equals the save result,
+  an upload travels as `evidence_files[]`, and the pending-cleanup, 422,
+  403, 500, 419 and submitted states render as specified (`/tmp/sakip-008-browser.json`).
 - [ ] **COMMIT:** `fix(data-collection): align edit form with update contract`.
 
 #### Ticket-009: Verify concurrent updates on a real engine

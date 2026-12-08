@@ -88,7 +88,6 @@
     @php
         $targetValue = (float) ($target?->target_value ?? 0);
         $actualValue = (float) ($data->actual_value ?? 0);
-        $achievement = $targetValue > 0 ? ($actualValue / $targetValue) * 100 : null;
         $instansiName = $data->instansi?->nama_instansi ?? $indicator?->instansi?->nama_instansi ?? '-';
         $statusLabels = ['draft' => 'Draft', 'submitted' => 'Diajukan', 'validated' => 'Tervalidasi', 'rejected' => 'Ditolak'];
     @endphp

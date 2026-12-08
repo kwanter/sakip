@@ -15,6 +15,7 @@ use App\Services\DropdownCacheService;
 use App\Services\EvidenceDocumentService;
 use App\Services\PerformanceDataUpdateService;
 use App\Services\ReportGenerationService;
+use App\Support\SakipAuthority;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -497,7 +498,7 @@ class DataCollectionController extends Controller
     /**
      * Show performance data details
      */
-    public function show(PerformanceData $performanceData)
+    public function show(PerformanceData $performanceData, PerformanceDataUpdateService $updateService)
     {
         $this->authorize('view', $performanceData);
 
@@ -516,6 +517,8 @@ class DataCollectionController extends Controller
 
             $indicator = $performanceData->indicator;
             $currentYear = Carbon::parse($performanceData->period)->year;
+            // The same calculation the save result reports, so GET and save agree.
+            $achievement = $updateService->performancePercentage($performanceData);
 
             // Resolve target deterministically (matches PerformanceData::getTarget())
             $target = $performanceData->getTarget()
@@ -547,6 +550,7 @@ class DataCollectionController extends Controller
                     'target',
                     'validationHistory',
                     'currentYear',
+                    'achievement',
                 ),
             );
         } catch (\Exception $e) {
@@ -562,7 +566,7 @@ class DataCollectionController extends Controller
     /**
      * Show form for editing performance data
      */
-    public function edit(PerformanceData $performanceData)
+    public function edit(PerformanceData $performanceData, Request $request, PerformanceDataUpdateService $updateService)
     {
         $this->authorize('view', $performanceData);
 
@@ -591,6 +595,12 @@ class DataCollectionController extends Controller
                 : collect();
             $target = $targets->first();
             $data = $performanceData;
+            // Shared with the save result so GET and save agree on the achievement.
+            $achievement = $updateService->performancePercentage($performanceData);
+            // Removal controls mirror the service: deletion authority on a draft parent.
+            $canRemoveEvidence = $performanceData->status === 'draft'
+                && SakipAuthority::allows($request->user(), 'sakip.admin');
+            $savedErrors = $performanceData->metadata['data_collection']['validation_result']['errors'] ?? [];
 
             return view(
                 'sakip.data-collection.edit',
@@ -601,6 +611,9 @@ class DataCollectionController extends Controller
                     'targets',
                     'target',
                     'currentYear',
+                    'achievement',
+                    'canRemoveEvidence',
+                    'savedErrors',
                 ),
             );
         } catch (\Exception $e) {

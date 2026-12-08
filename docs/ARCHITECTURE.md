@@ -155,6 +155,7 @@ flowchart TD
 | `routes/` | HTTP surface | `web.php`, `web_sakip.php`, `api.php`, `console.php` | `web_sakip.php` is required by `web.php`; SAKIP AJAX endpoints live under `/sakip/api/` with session auth. |
 | `tests/Feature/` | End-to-end HTTP behavior | 14 tests covering auth, dashboards, data collection, isolation, rendering, rate limiting, and the triage landing | Assert HTTP status, redirects, rendered content, and persisted rows. |
 | `tests/Unit/` | Guards and isolated logic | Root: `ArchitectureGuardTest`, `SecurityHeadersTest`, `FloorGuardTest`, the export-injection guard, `ExampleTest`. `Services/`: `PerformanceCalculationServiceTest`, `AdminTriageServiceTest` (seam S2 — real DB, no `actingAs()`), `DashboardDateRangeAdapterTest`. `Scopes/`: `ForYearTraitTest`. `Support/`: `ReportingPeriodTest` (seam S1) | `ArchitectureGuardTest` prevents duplicate class names and missing route names from recurring. `FloorGuardTest` statically forbids suppression tokens, skipped tests, and doc-comment test metadata across `app/`, `config/`, `resources/views/` and `tests/` (it excludes itself, whose string literals name the tokens). Seams S3 and S4 live in `tests/Feature/AdminTriageLandingTest.php` and `tests/Feature/SidebarQueueBadgeTest.php`. |
+| `tests/Browser/` | Rendered-state evidence in a real browser | `evidence-integrity-edit-form.js`, run as `ego-browser nodejs -e "$(cat <file>)"` | Not a PHPUnit suite. Needs an isolated `artisan serve` on a throwaway SQLite database plus `/tmp/sakip-008-fixture.json`; the report is written under `/tmp`. An upload made during a run lands in the dev tree's `storage/app/private/evidence_documents/` and must be deleted after the run. |
 | `docs/` | Project documentation | This map, plans, history, security notes, ADRs | ADRs follow `.agents/standards/ADR-FORMAT.md` and live in `docs/adr/`. |
 | `.agents/`, `.claude/` | Agent governance scaffolding | Instructions, rules, 21 skills, standards | Governance artifacts only; never place application code here. |
 
@@ -194,7 +195,7 @@ flowchart TD
 ## 10. Testing Strategy
 
 - **Framework:** PHPUnit 11 (`phpunit/phpunit ^11.5.3`) executed through Laravel's Artisan test runner. This repository has no JavaScript test runner in `package.json` and no Playwright configuration.
-- **Location:** `tests/Unit` (guards and isolated logic) and `tests/Feature` (HTTP and workflow behavior), declared as two suites in `phpunit.xml`. The coverage source directory is `app`.
+- **Location:** `tests/Unit` (guards and isolated logic) and `tests/Feature` (HTTP and workflow behavior), declared as two suites in `phpunit.xml`. `tests/Browser` holds ego-browser scripts that are run by hand and are not part of the suites. The coverage source directory is `app`.
 - **Base test case:** `tests/TestCase.php` applies `RefreshDatabase`, sets `$seed = true` so `DatabaseSeeder` runs before each test, and clears Spatie's cached permissions after reseeding.
 - **Commands:**
 
