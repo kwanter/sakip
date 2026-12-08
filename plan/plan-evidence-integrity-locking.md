@@ -471,17 +471,38 @@ graph TD
 - **Upstream:** §4.7/6.5, AC-E17. Blocked by 008. High risk.
 - **File impact (S):** `tests/Concurrency/EvidenceIntegrityOrderingTest.php`,
   `app/Services/PerformanceDataUpdateService.php` if a defect is proven.
-- [ ] **RED:** Add the public PUT ordering cases using explicit barriers and
+- [x] **RED:** Add the public PUT ordering cases using explicit barriers and
   a qualifying test writer. Assert both lock orderings and stale-state
   refusal, persisted state, audit and retained bytes. Record the result on
   each target engine. A passing baseline is qualifying evidence, not RED.
-- [ ] **GREEN:** If the test finds an ordering defect, correct only the
+  RED done. `tests/Concurrency/EvidenceIntegrityOrderingTest.php` (outside
+  the default suites) runs four cases on a disposable MySQL 8.0 database
+  with barriers read from `performance_schema.data_lock_waits` and
+  `data_locks`: writer-first (the PUT waits, answers 403, writes nothing),
+  PUT-first (the PUT commits completely, the later writer re-reads its
+  state), PUT against PUT (serialized), and a stale instance (refused).
+  The baseline passed on its first complete run, so it is qualifying
+  evidence and no ordering defect was found. Two fixture factories were
+  aligned with their column enums (`PerformanceIndicatorFactory::category`,
+  `TargetFactory::status`), which SQLite never enforced and MySQL strict
+  mode rejects.
+- [x] **GREEN:** If the test finds an ordering defect, correct only the
   owner-connection lock and re-read boundary. Keep any already-passing
   case as a regression. Preserve existing withdrawal and review behavior.
-- [ ] **VERIFY:** Run `php artisan test tests/Concurrency/EvidenceIntegrityOrderingTest.php`
+  Not required: no defect was found, so no production code changed. The
+  passing cases stay as the regression.
+- [x] **VERIFY:** Run `php artisan test tests/Concurrency/EvidenceIntegrityOrderingTest.php`
   for each engine claimed for deployment, and run
   `PerformanceDataWithdrawTest`. Capture engine/version and observed results.
   The evidence qualifies PUT against the fixture protocol.
+  Verified on MySQL 8.0.46 (Kiri container `sakip-ordering-mysql`, database
+  `sakip_ordering_mysql`) with PHP 8.3.37: 4 passed, 94 assertions, on two
+  consecutive runs (14.77 s and 13.95 s). Without the engine the four cases
+  fail with the unverified-evidence error, never a skip.
+  `PerformanceDataWithdrawTest`: 15 passed. Full suite: 680 passed in
+  25.99 s. Evidence with barrier timings, lock modes and the writer
+  snapshot: `/tmp/sakip-009-ordering-evidence.json`. The review endpoints
+  stay unqualified (spec 4.7).
 - [ ] **COMMIT:** `test(evidence): qualify PUT ordering on a real engine`.
 
 - [ ] **VERIFY PHASE 1:** Run the full quality gates in Section 6, including

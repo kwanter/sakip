@@ -36,7 +36,7 @@ class TargetFactory extends Factory
             'target_value' => $targetValue,
             'minimum_value' => $minimumValue,
             'justification' => fake()->sentence(20),
-            'status' => fake()->randomElement(['draft', 'pending', 'approved']),
+            'status' => fake()->randomElement(['draft', 'approved', 'revised']),
             'approved_by' => fake()->optional(0.7)->randomElement(User::pluck('id')->toArray()) ?? User::factory(),
             'approved_at' => fake()->optional(0.7)->dateTimeBetween('-6 months', 'now'),
             'notes' => fake()->optional()->sentence(15),
@@ -91,7 +91,7 @@ class TargetFactory extends Factory
     public function pending(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => 'pending',
+            'status' => 'draft',
             'approved_at' => null,
             'approved_by' => null,
         ]);

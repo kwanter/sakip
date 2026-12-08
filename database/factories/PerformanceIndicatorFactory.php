@@ -26,7 +26,8 @@ class PerformanceIndicatorFactory extends Factory
      */
     public function definition(): array
     {
-        $categories = ['Financial', 'Service Quality', 'Operational Efficiency', 'Customer Satisfaction', 'Compliance'];
+        // Keep the lists inside the column enums: SQLite never enforces them, MySQL strict mode does.
+        $categories = ['input', 'output', 'outcome', 'impact'];
         $frequencies = ['monthly', 'quarterly', 'annual'];
         $measurementUnits = ['Percentage', 'Count', 'Ratio', 'Score', 'Days', 'IDR', 'Hours'];
         $dataSources = ['Manual Entry', 'System Integration', 'Survey', 'External API', 'Database Query'];
@@ -81,7 +82,7 @@ class PerformanceIndicatorFactory extends Factory
     public function financial(): static
     {
         return $this->state(fn (array $attributes) => [
-            'category' => 'Financial',
+            'category' => 'output',
             'measurement_unit' => fake()->randomElement(['Percentage', 'IDR', 'Ratio']),
             'calculation_formula' => 'Actual / Budget * 100',
         ]);
@@ -93,7 +94,7 @@ class PerformanceIndicatorFactory extends Factory
     public function serviceQuality(): static
     {
         return $this->state(fn (array $attributes) => [
-            'category' => 'Service Quality',
+            'category' => 'outcome',
             'measurement_unit' => fake()->randomElement(['Score', 'Percentage', 'Count']),
             'calculation_formula' => 'Satisfied Customers / Total Customers * 100',
         ]);
