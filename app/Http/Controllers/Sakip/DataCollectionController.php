@@ -647,7 +647,7 @@ class DataCollectionController extends Controller
                 'redirect' => route('sakip.data-collection.show', $result['record_id']),
                 'validation_errors' => $result['validation_result']['errors'] ?? [],
             ],
-        ]);
+        ])->header('X-Evidence-Cleanup', $result['cleanup_status']);
     }
 
     /**

@@ -32,6 +32,8 @@ class PerformanceDataUpdateService
     public function update(User $actor, string $performanceDataId, array $input): array
     {
         $connection = (new PerformanceData)->getConnection();
+        // The service owns the outer transaction so cleanup callbacks finish
+        // before the caller receives the result.
         if ($connection->transactionLevel() !== 0) {
             throw new LogicException('Performance data update requires an idle owner connection.');
         }
@@ -45,9 +47,10 @@ class PerformanceDataUpdateService
         $removalPaths = [];
         $bodyCompleted = false;
         $cleanupEnabled = true;
+        $cleanupStatus = 'none';
 
         try {
-            return $connection->transaction(function () use ($principal, $performanceDataId, $input, $connection, &$createdPaths, &$removalPaths, &$bodyCompleted, &$cleanupEnabled): array {
+            $result = $connection->transaction(function () use ($principal, $performanceDataId, $input, $connection, &$createdPaths, &$removalPaths, &$bodyCompleted, &$cleanupEnabled, &$cleanupStatus): array {
                 $record = PerformanceData::query()->lockForUpdate()->findOrFail($performanceDataId);
                 if (! $principal->hasRole(SystemRoles::SUPER_ADMIN)
                     && ($principal->instansi_id === null || $principal->instansi_id !== $record->instansi_id)) {
@@ -125,38 +128,22 @@ class PerformanceDataUpdateService
 
                 $operationId = (string) Str::uuid();
                 foreach ($removals as $document) {
+                    $cleanupStatus = $cleanupStatus === 'none' ? 'complete' : $cleanupStatus;
                     $path = $document->file_path;
                     $disk = ! $this->isSafeEvidencePath($path) || Storage::disk('local')->exists($path) ? 'local' : 'public';
                     $removalPaths[] = ['parent_id' => $record->id, 'document_id' => $document->id, 'disk' => $disk, 'path' => $path];
                     $document->delete();
-                    $connection->afterCommit(function () use ($document, $path, $disk, &$cleanupEnabled): void {
+                    $auditHolder = (object) ['audit' => null];
+                    $connection->afterCommit(function () use ($document, $auditHolder, &$cleanupEnabled, &$cleanupStatus): void {
                         if (! $cleanupEnabled) {
                             return;
                         }
-
-                        if (! $this->isSafeEvidencePath($path)) {
-                            $this->logWarning('Evidence cleanup pending', ['document_id' => $document->id, 'disk' => $disk, 'path' => $path, 'reason' => 'unsafe path']);
-
-                            return;
-                        }
-
-                        try {
-                            $proof = AuditLog::query()->where('action', 'DELETE')->where('activity', 'evidence_removal')
-                                ->where('details->evidence_document_id', $document->id)
-                                ->where('details->performance_data_id', $document->performance_data_id)
-                                ->where('details->file_path', $path)->where('details->disk', $disk)->exists();
-                            $activeReference = EvidenceDocument::query()->where('file_path', $path)->exists();
-                            if ($proof && ! $activeReference && Storage::disk($disk)->exists($path)) {
-                                if (! Storage::disk($disk)->delete($path)) {
-                                    $this->logWarning('Evidence cleanup pending', ['document_id' => $document->id, 'disk' => $disk, 'path' => $path]);
-                                }
-                            }
-                        } catch (\Throwable $e) {
-                            $this->logWarning('Evidence cleanup pending', ['document_id' => $document->id, 'disk' => $disk, 'path' => $path, 'reason' => $e->getMessage()]);
+                        if ($this->cleanupEvidence($document, $auditHolder->audit) === 'pending') {
+                            $cleanupStatus = 'pending';
                         }
                     });
 
-                    AuditLog::create([
+                    $auditHolder->audit = AuditLog::create([
                         'user_id' => $principal->id,
                         'instansi_id' => $record->instansi_id,
                         'action' => 'DELETE',
@@ -194,6 +181,10 @@ class PerformanceDataUpdateService
                     'cleanup_status' => 'none',
                 ];
             });
+            // A successful outer transaction has already run after-commit callbacks.
+            $result['cleanup_status'] = $cleanupStatus;
+
+            return $result;
         } catch (\Throwable $e) {
             $cleanupEnabled = false;
             if (! $bodyCompleted) {
@@ -214,6 +205,71 @@ class PerformanceDataUpdateService
             }
             throw $e;
         }
+    }
+
+    public function retryEvidenceCleanup(User $actor, string $documentId): array
+    {
+        if ((new PerformanceData)->getConnection()->transactionLevel() !== 0) {
+            throw new LogicException('Evidence cleanup requires an idle owner connection.');
+        }
+        $principal = Auth::user();
+        if (! $principal instanceof User || ! $principal->is($actor) || ! SakipAuthority::allows($principal, 'sakip.admin')) {
+            throw new AuthorizationException('Anda tidak berwenang menghapus bukti ini.');
+        }
+        $document = EvidenceDocument::withTrashed()->findOrFail($documentId);
+        $parent = PerformanceData::withTrashed()->findOrFail($document->performance_data_id);
+        if (! $principal->hasRole(SystemRoles::SUPER_ADMIN)
+            && ($principal->instansi_id === null || $principal->instansi_id !== $parent->instansi_id)) {
+            throw new AuthorizationException('Anda tidak berwenang menghapus bukti ini.');
+        }
+        if (! $document->trashed()) {
+            throw new AuthorizationException('Anda tidak berwenang menghapus bukti ini.');
+        }
+        $audit = AuditLog::query()->where('action', 'DELETE')->where('module', 'SAKIP')
+            ->where('activity', 'evidence_removal')->where('instansi_id', $parent->instansi_id)
+            ->where('details->evidence_document_id', $document->id)
+            ->where('details->performance_data_id', $parent->id)
+            ->where('details->file_path', $document->file_path)
+            ->whereIn('details->disk', ['local', 'public'])->first();
+        if (! $audit) {
+            throw new AuthorizationException('Anda tidak berwenang menghapus bukti ini.');
+        }
+
+        return ['evidence_document_id' => $document->id, 'outcome' => $this->cleanupEvidence($document, $audit)];
+    }
+
+    private function cleanupEvidence(EvidenceDocument $document, ?AuditLog $audit): string
+    {
+        $path = $document->file_path;
+        $disk = $audit?->details['disk'] ?? null;
+        $context = ['audit_id' => $audit?->id, 'parent_id' => $document->performance_data_id, 'document_id' => $document->id, 'disk' => $disk, 'path' => $path];
+        try {
+            $proof = $audit && $document->getConnection()->transactionLevel() === 0
+                && EvidenceDocument::withTrashed()->whereKey($document->id)->whereNotNull('deleted_at')->where('performance_data_id', $document->performance_data_id)->where('file_path', $path)->exists()
+                && AuditLog::query()->whereKey($audit->id)->where('action', 'DELETE')->where('module', 'SAKIP')->where('activity', 'evidence_removal')
+                    ->where('details->evidence_document_id', $document->id)->where('details->performance_data_id', $document->performance_data_id)
+                    ->where('details->file_path', $path)->where('details->disk', $disk)->exists();
+            if (! $proof || ! in_array($disk, ['local', 'public'], true) || ! $this->isSafeEvidencePath($path)) {
+                $reason = 'invalid proof or path';
+            } elseif (EvidenceDocument::query()->where('file_path', $path)->exists()) {
+                $reason = 'active reference';
+            } else {
+                $storage = Storage::disk($disk);
+                $exists = $storage->exists($path);
+                if ($exists && ! $storage->delete($path)) {
+                    $reason = 'delete failed';
+                } elseif (Storage::disk($disk === 'local' ? 'public' : 'local')->exists($path)) {
+                    $reason = 'remaining legacy copy';
+                } else {
+                    return $exists ? 'deleted' : 'already_absent';
+                }
+            }
+        } catch (\Throwable $e) {
+            $reason = $e->getMessage();
+        }
+        $this->logWarning('Evidence cleanup pending', [...$context, 'reason' => $reason]);
+
+        return 'pending';
     }
 
     private function isSafeEvidencePath(string $path): bool

@@ -7,9 +7,12 @@ use App\Models\EvidenceDocument;
 use App\Models\Instansi;
 use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\PerformanceDataUpdateService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\TransactionCommitting;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +24,220 @@ use Tests\Support\EvidenceIntegrityTestCase;
 
 class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
 {
+    #[DataProvider('cleanupFailures')]
+    public function test_failed_cleanup_reports_pending_and_other_removals_continue(string $failure): void
+    {
+        $disk = Storage::fake('local');
+        Log::spy();
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'actual_value' => 70, 'period' => now()->format('Y-m'),
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+        $attributes = [
+            'performance_data_id' => $record->id, 'file_name' => 'original.pdf',
+            'file_type' => 'application/pdf', 'file_size' => 14, 'uploaded_by' => $actor->id,
+        ];
+        $failed = EvidenceDocument::forceCreate([...$attributes, 'file_path' => 'evidence_documents/failed.pdf']);
+        $other = EvidenceDocument::forceCreate([...$attributes, 'file_path' => 'evidence_documents/other.pdf']);
+        $disk->put($failed->file_path, 'failed bytes');
+        $disk->put($other->file_path, 'other bytes');
+        $failingDisk = \Mockery::mock($disk)->makePartial();
+        $failingDisk->shouldReceive('delete')->andReturnUsing(function ($path) use ($disk, $failed, $failure) {
+            if ($path === $failed->file_path) {
+                if ($failure === 'exception') {
+                    throw new \RuntimeException('Injected delete failure');
+                }
+
+                return false;
+            }
+
+            return $disk->delete($path);
+        });
+        Storage::set('local', $failingDisk);
+
+        $response = $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 85, 'existing_files' => [],
+        ]);
+
+        $response->assertOk();
+        $this->assertSame(85.0, (float) $record->fresh()->actual_value);
+        $this->assertSoftDeleted('evidence_documents', ['id' => $failed->id]);
+        $this->assertSoftDeleted('evidence_documents', ['id' => $other->id]);
+        $this->assertSame('failed bytes', $disk->get($failed->file_path));
+        $disk->assertMissing($other->file_path);
+        $this->assertSame(2, AuditLog::query()->where('activity', 'evidence_removal')->count());
+        $response->assertHeader('X-Evidence-Cleanup', 'pending');
+        $audit = AuditLog::query()->where('activity', 'evidence_removal')->where('details->evidence_document_id', $failed->id)->firstOrFail();
+        Log::shouldHaveReceived('warning')->with('Evidence cleanup pending', [
+            'audit_id' => $audit->id,
+            'parent_id' => $record->id,
+            'document_id' => $failed->id,
+            'disk' => 'local',
+            'path' => $failed->file_path,
+            'reason' => $failure === 'exception' ? 'Injected delete failure' : 'delete failed',
+        ])->once();
+    }
+
+    public static function cleanupFailures(): array
+    {
+        return [['false'], ['exception']];
+    }
+
+    public function test_authorized_retry_is_idempotent_for_a_committed_removal(): void
+    {
+        $disk = Storage::fake('local');
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'period' => now()->format('Y-m'),
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+        $document = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'original.pdf',
+            'file_path' => 'evidence_documents/original.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $disk->put($document->file_path, 'original bytes');
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 70,
+        ])->assertOk()->assertHeader('X-Evidence-Cleanup', 'none');
+        $failingDisk = \Mockery::mock($disk)->makePartial();
+        $failingDisk->shouldReceive('delete')->andReturn(false);
+        Storage::set('local', $failingDisk);
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 85, 'existing_files' => [],
+        ])->assertOk()->assertHeader('X-Evidence-Cleanup', 'pending');
+        $this->assertSame('original bytes', $disk->get($document->file_path));
+        $this->assertSoftDeleted('evidence_documents', ['id' => $document->id]);
+        Storage::set('local', $disk);
+        $record->update(['status' => 'submitted']);
+        $record->delete();
+
+        $service = app(PerformanceDataUpdateService::class);
+        $this->assertSame(['evidence_document_id' => $document->id, 'outcome' => 'deleted'], $service->retryEvidenceCleanup($actor, $document->id));
+        $disk->assertMissing($document->file_path);
+        $this->assertSame(['evidence_document_id' => $document->id, 'outcome' => 'already_absent'], $service->retryEvidenceCleanup($actor, $document->id));
+    }
+
+    public function test_retry_rejects_active_unproven_and_unauthorized_documents_and_ambient_transaction(): void
+    {
+        $disk = Storage::fake('local');
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'period' => now()->format('Y-m'),
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+        $document = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'original.pdf',
+            'file_path' => 'evidence_documents/original.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $disk->put($document->file_path, 'original bytes');
+        $service = app(PerformanceDataUpdateService::class);
+        foreach (['active', 'unproven', 'unauthorized', 'ambient'] as $case) {
+            if ($case === 'unproven') {
+                $document->delete();
+            }
+            $caller = $case === 'unauthorized' ? User::factory()->create(['instansi_id' => $institution->id]) : $actor;
+            if ($case === 'ambient') {
+                DB::beginTransaction();
+            }
+            try {
+                $service->retryEvidenceCleanup($caller, $document->id);
+                $this->fail('Retry unexpectedly accepted '.$case);
+            } catch (AuthorizationException|\LogicException $exception) {
+                $this->assertInstanceOf($case === 'ambient' ? \LogicException::class : AuthorizationException::class, $exception);
+            } finally {
+                if ($case === 'ambient') {
+                    DB::rollBack();
+                }
+            }
+            $this->assertSame('original bytes', $disk->get($document->file_path));
+        }
+        AuditLog::create([
+            'user_id' => $actor->id, 'instansi_id' => $institution->id,
+            'action' => 'DELETE', 'module' => 'SAKIP', 'activity' => 'evidence_removal',
+            'details' => ['evidence_document_id' => $document->id, 'performance_data_id' => $record->id,
+                'file_path' => 'evidence_documents/other.pdf', 'disk' => 'local'],
+        ]);
+        try {
+            $service->retryEvidenceCleanup($actor, $document->id);
+            $this->fail('Retry unexpectedly accepted mismatched audit proof');
+        } catch (AuthorizationException $exception) {
+            $this->assertSame('original bytes', $disk->get($document->file_path));
+        }
+
+        $foreign = User::factory()->create(['instansi_id' => Instansi::factory()->create()->id]);
+        $permission = Permission::firstOrCreate(['name' => 'sakip.admin', 'guard_name' => 'web']);
+        $foreign->givePermissionTo($permission);
+        $this->actingAs($foreign);
+        try {
+            $service->retryEvidenceCleanup($foreign, $document->id);
+            $this->fail('Retry unexpectedly accepted a foreign institution');
+        } catch (AuthorizationException|ModelNotFoundException $exception) {
+            $this->assertSame('original bytes', $disk->get($document->file_path));
+        }
+    }
+
+    public function test_legacy_copy_keeps_cleanup_pending_even_after_recorded_file_is_absent(): void
+    {
+        $local = Storage::fake('local');
+        $public = Storage::fake('public');
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'period' => now()->format('Y-m'),
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+        $document = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'shared.pdf',
+            'file_path' => 'evidence_documents/shared.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $local->put($document->file_path, 'local bytes');
+        $public->put($document->file_path, 'legacy bytes');
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 85, 'existing_files' => [],
+        ])->assertOk()->assertHeader('X-Evidence-Cleanup', 'pending');
+        $local->assertMissing($document->file_path);
+        $this->assertSame('legacy bytes', $public->get($document->file_path));
+        $this->assertSame(['evidence_document_id' => $document->id, 'outcome' => 'pending'], app(PerformanceDataUpdateService::class)->retryEvidenceCleanup($actor, $document->id));
+        $this->assertSame('legacy bytes', $public->get($document->file_path));
+
+        $publicOnly = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'public.pdf',
+            'file_path' => 'evidence_documents/public.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $public->put($publicOnly->file_path, 'public bytes');
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 85, 'existing_files' => [],
+        ])->assertOk()->assertHeader('X-Evidence-Cleanup', 'complete');
+        $public->assertMissing($publicOnly->file_path);
+        $audit = AuditLog::query()->where('activity', 'evidence_removal')->where('details->evidence_document_id', $publicOnly->id)->firstOrFail();
+        $this->assertSame('public', $audit->details['disk']);
+        $this->assertSame(['evidence_document_id' => $publicOnly->id, 'outcome' => 'already_absent'], app(PerformanceDataUpdateService::class)->retryEvidenceCleanup($actor, $publicOnly->id));
+    }
+
     #[DataProvider('unsafePaths')]
     public function test_unsafe_recorded_path_is_not_used_for_cleanup(string $unsafePath): void
     {
@@ -47,6 +264,8 @@ class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
         ])->assertOk();
 
         $this->assertSoftDeleted('evidence_documents', ['id' => $document->id]);
+        $this->assertSame('sentinel', $disk->get('outside.pdf'));
+        $this->assertSame(['evidence_document_id' => $document->id, 'outcome' => 'pending'], app(PerformanceDataUpdateService::class)->retryEvidenceCleanup($actor, $document->id));
         $this->assertSame('sentinel', $disk->get('outside.pdf'));
     }
 
@@ -86,10 +305,12 @@ class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
 
         $this->putJson(route('sakip.data-collection.update', $record), [
             'actual_value' => 85, 'existing_files' => [$retained->id],
-        ])->assertOk();
+        ])->assertOk()->assertHeader('X-Evidence-Cleanup', 'pending');
 
         $this->assertSoftDeleted('evidence_documents', ['id' => $removed->id]);
         $this->assertDatabaseHas('evidence_documents', ['id' => $retained->id, 'deleted_at' => null]);
+        $this->assertSame('shared bytes', $disk->get($removed->file_path));
+        $this->assertSame(['evidence_document_id' => $removed->id, 'outcome' => 'pending'], app(PerformanceDataUpdateService::class)->retryEvidenceCleanup($actor, $removed->id));
         $this->assertSame('shared bytes', $disk->get($removed->file_path));
     }
 
@@ -158,10 +379,11 @@ class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
         Storage::set('local', $failingDisk);
         Log::shouldReceive('warning')->andThrow(new \RuntimeException('Logger unavailable'));
 
-        app(PerformanceDataUpdateService::class)->update($actor, $record->id, [
+        $result = app(PerformanceDataUpdateService::class)->update($actor, $record->id, [
             'actual_value' => 85, 'existing_files' => [],
         ]);
 
+        $this->assertSame('pending', $result['cleanup_status']);
         $this->assertSoftDeleted('evidence_documents', ['id' => $document->id]);
         $this->assertSame('original bytes', $disk->get($document->file_path));
     }
@@ -305,7 +527,7 @@ class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
             Event::forget(TransactionCommitting::class);
         }
 
-        $response->assertOk()->assertJsonPath('success', true);
+        $response->assertOk()->assertJsonPath('success', true)->assertHeader('X-Evidence-Cleanup', 'complete');
         $this->assertSame([[
             'level' => 1,
             'retained' => 'retained bytes',
