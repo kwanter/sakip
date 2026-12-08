@@ -1,0 +1,30 @@
+database/factories/PerformanceIndicatorFactory.php
+  h_00672522f4dbdd 29-30,85,97
+database/factories/TargetFactory.php
+  h_00672522f4dbdd 39,94
+docs/ARCHITECTURE.md
+  h_00672522f4dbdd 159-160
+plan/plan-evidence-integrity-locking.md
+  h_00672522f4dbdd 474,478-489,492-494,498-505
+tests/Concurrency/EvidenceIntegrityOrderingTest.php
+  h_00672522f4dbdd 1-215
+tests/Concurrency/Support/lock-parent-writer.php
+  h_00672522f4dbdd 1-71
+tests/Concurrency/Support/put-once.php
+  h_00672522f4dbdd 1-51
+tests/Support/EngineOrdering.php
+  h_00672522f4dbdd 1-134
+tests/Support/EngineOrderingHarness.php
+  h_00672522f4dbdd 1-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bae54a9ef63c9b72835a8d11628173b9c77497a7",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
