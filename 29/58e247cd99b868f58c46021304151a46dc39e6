@@ -1,0 +1,24 @@
+CONSTRAINTS.md
+  h_00672522f4dbdd 55-65
+docs/evidence-integrity-phase1-verification.md
+  h_00672522f4dbdd 1-95
+docs/evidence/evidence-integrity-phase1/browser-edit-form.json
+  h_00672522f4dbdd 1-376
+docs/evidence/evidence-integrity-phase1/ordering-mysql-8.0.json
+  h_00672522f4dbdd 1-46
+docs/handoff-evidence-integrity-put-flow.md
+  h_00672522f4dbdd 1-96
+plan/plan-evidence-integrity-locking.md
+  h_00672522f4dbdd 237-238,466-467,508-510,512,515-521,564,567,570,574,576
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2958e247cd99b868f58c46021304151a46dc39e6",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
