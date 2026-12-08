@@ -557,9 +557,11 @@ graph TD
   a responsive follow-up.
 - [x] **COMMIT:** `fix(data-collection): complete locked read-only detail`.
 
-- [ ] **VERIFY PHASE 2:** Run the full gates in Section 6 and hand over the
-  browser, coverage, runtime, transaction and engine evidence.
-- [ ] **APPROVAL PHASE 2:** Obtain the owner's QA sign-off.
+- [x] **VERIFY PHASE 2:** Record the Section 6 results and hand over the
+  browser, coverage, runtime, transaction and engine evidence in the
+  [Phase 2 verification record](../docs/evidence-integrity-phase2-verification.md).
+- [x] **APPROVAL PHASE 2:** The owner approved QA and closed Phase 2 on
+  2026-12-08.
 
 ## 5. Rollback and Recovery Plan
 
