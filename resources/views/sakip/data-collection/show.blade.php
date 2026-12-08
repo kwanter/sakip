@@ -48,26 +48,6 @@
         </form>
         @endif
 
-        @can('validate', $data)
-        <form action="{{ route('sakip.data-collection.validate-record', $data) }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="btn btn-primary btn-sm">
-                <i class="fas fa-check"></i>
-                <span class="ms-1">Validasi</span>
-            </button>
-        </form>
-        @endcan
-
-        @can('reject', $data)
-        <form action="{{ route('sakip.data-collection.reject', $data) }}" method="POST" class="d-inline-flex align-items-center gap-1">
-            @csrf
-            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Alasan penolakan" required maxlength="1000">
-            <button type="submit" class="btn btn-outline-danger btn-sm">
-                <i class="fas fa-times"></i>
-                <span class="ms-1">Tolak</span>
-            </button>
-        </form>
-        @endcan
         @endif
 
         {{-- Status check on purpose: @can alone still passes for Super Admin on a locked record (spec §4.6). --}}
@@ -122,7 +102,7 @@
                     </span>
                     {{-- A plain element, not .alert: the layout script auto-hides .alert after 5 s. --}}
                     @unless($data->isEditable())
-                    <small class="d-block text-muted mt-1" role="note">Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.</small>
+                    <small class="d-block text-muted mt-1" role="note">Data terkunci; perubahan tidak diizinkan.</small>
                     @endunless
                 </div>
             </div>

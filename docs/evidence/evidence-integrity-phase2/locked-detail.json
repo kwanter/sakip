@@ -1,0 +1,213 @@
+{
+  "environment": "isolated SQLite with artisan serve on loopback",
+  "cases": [
+    {
+      "actor": "collector",
+      "status": "submitted",
+      "currentPath": "/sakip/data-collection/01a2548c-35d2-76c4-a849-b3f870059e77",
+      "expectedStatus": "submitted",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": true,
+      "evidenceNames": [
+        "evidence-submitted.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": true,
+      "passed": true
+    },
+    {
+      "actor": "collector",
+      "status": "validated",
+      "currentPath": "/sakip/data-collection/01a2548c-d319-74d0-9481-76b956283060",
+      "expectedStatus": "validated",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": false,
+      "evidenceNames": [
+        "evidence-validated.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-d31c-7420-a8e1-3e0e06f53bf9/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-d31c-7420-a8e1-3e0e06f53bf9/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": false,
+      "passed": true
+    },
+    {
+      "actor": "collector",
+      "status": "approved",
+      "currentPath": "/sakip/data-collection/01a2548c-d31e-7445-9600-e10c733a5f2d",
+      "expectedStatus": "approved",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": false,
+      "evidenceNames": [
+        "evidence-approved.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-d31f-7585-9e18-493e858c7892/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-d31f-7585-9e18-493e858c7892/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": false,
+      "passed": true
+    },
+    {
+      "actor": "collector",
+      "status": "submitted",
+      "currentPath": "/sakip/data-collection/01a2548c-35d2-76c4-a849-b3f870059e77",
+      "expectedStatus": "submitted",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": true,
+      "evidenceNames": [
+        "evidence-submitted.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 390,
+      "horizontalOverflow": true,
+      "expectedWithdrawal": true,
+      "passed": true
+    },
+    {
+      "actor": "super-admin",
+      "status": "submitted",
+      "currentPath": "/sakip/data-collection/01a2548c-35d2-76c4-a849-b3f870059e77",
+      "expectedStatus": "submitted",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": false,
+      "evidenceNames": [
+        "evidence-submitted.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-35d5-7547-aed1-c3074fec46bb/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": false,
+      "passed": true
+    },
+    {
+      "actor": "super-admin",
+      "status": "validated",
+      "currentPath": "/sakip/data-collection/01a2548c-d319-74d0-9481-76b956283060",
+      "expectedStatus": "validated",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": false,
+      "evidenceNames": [
+        "evidence-validated.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-d31c-7420-a8e1-3e0e06f53bf9/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-d31c-7420-a8e1-3e0e06f53bf9/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": false,
+      "passed": true
+    },
+    {
+      "actor": "super-admin",
+      "status": "approved",
+      "currentPath": "/sakip/data-collection/01a2548c-d31e-7445-9600-e10c733a5f2d",
+      "expectedStatus": "approved",
+      "lockCopyVisible": true,
+      "editControlCount": 0,
+      "ordinaryForms": [],
+      "withdrawalVisible": false,
+      "evidenceNames": [
+        "evidence-approved.pdf"
+      ],
+      "evidenceLinks": [
+        {
+          "label": "Lihat",
+          "path": "/sakip/evidence/01a2548c-d31f-7585-9e18-493e858c7892/download"
+        },
+        {
+          "label": "Unduh",
+          "path": "/sakip/evidence/01a2548c-d31f-7585-9e18-493e858c7892/download"
+        }
+      ],
+      "hasEditForm": false,
+      "viewportWidth": 1512,
+      "horizontalOverflow": false,
+      "expectedWithdrawal": false,
+      "passed": true
+    }
+  ],
+  "firstPageSnapshot": "[p1 \"Dashboard SAKIP - Sistem Akuntabilitas Kinerja\" | space \"sakip ticket-010 locked detail\"(1): 1 managed, 0 untracked — p1* \"Dashboard SAKIP - Sistem Akuntabilitas Kinerja\"]\nroot\n  container\n    container\n      text \"\"\n      text \"SAKIP\"\n    container\n      container\n        text \"UTAMA\"\n        anchor [ref=61, loc=href:/sakip, url=http://127.0.0.1:8199/sakip]\n          text \"\"\n          text \"Dashboard\"\n      container\n        text \"MANAJEMEN KINERJA\"\n        anchor [ref=62, loc=href:/sakip/data-collection, url=http://127.0.0.1:8199/sakip/data-collection]\n          text \"\"\n          text \"Pengumpulan Data\"\n          text \"1\"\n    button [ref=63, loc=role:button[name=\" Ciutkan\"]]\n      text \"\"\n      text \"Ciutkan\"\n  container\n    container\n      container\n        button \"Menu\" [ref=64]\n          text \"\"\n        heading\n          text \"Dashboard SAKIP\"\n      container\n        container\n          text \"\"\n          textbox [ref=65, loc=css:input[placeholder=\"Cari indikator, laporan...\"]]\n            text \"Cari indikator, laporan...\"\n        container\n          button \"Tema\" [ref=66]\n            text \"\"\n          button \"Notifikasi\" [ref=67]\n            text \"\"\n          button [ref=68, loc=role:button[name=\"Ti Ticket 010 Collector Data Collector \"]]\n            text \"Ti\"\n            container\n              text \"Ticket 010 Collector\"\n              text \"Data Collector\"\n            text \"\"\n    container\n      heading\n        text \"Dashboard SAKIP 2026\"\n      container\n        container\n          text \"Total Indikator\"\n          text \"1\"\n        container\n          text \"Total Data\"\n          text \"0\"\n        container\n          text \"Total Penilaian\"\n          text \"0\"\n        container\n          text \"Total Laporan\"\n          text \"0\"\n      container\n        container\n          text \"Aktivitas Terbaru\"\n          unordered_list\n            list_item\n              text \"Aktivitas\"\n            list_item\n              text \"Aktivitas\"\n            list_item\n              text \"Aktivitas\"\n        container\n          container\n            text \"Peringatan\"\n            unordered_list\n              list_item\n                text \"Tidak ada peringatan saat ini.\"\n          container\n            text \"Aksi Cepat\"\n            anchor [ref=69, loc=href:/sakip/data-collection/create, url=http://127.0.0.1:8199/sakip/data-collection/create]\n              text \"Input Data Kinerja\"\n",
+  "passed": true,
+  "mobileOverflowDiagnostics": {
+    "noHorizontalOverflow": false,
+    "affectedCases": [
+      {
+        "actor": "collector",
+        "status": "submitted",
+        "viewportWidth": 390
+      }
+    ]
+  }
+}

@@ -519,7 +519,7 @@ graph TD
   suppressions. Record: `docs/evidence-integrity-phase1-verification.md`; handoff:
   `docs/handoff-evidence-integrity-put-flow.md`; artifacts under
   `docs/evidence/evidence-integrity-phase1/`.
-- [ ] **APPROVAL PHASE 1:** Wait for the owner's approval before Phase 2.
+- [x] **APPROVAL PHASE 1:** Owner approved Phase 1 on 2026-12-08 before Phase 2.
 
 ### Phase 2: Locked read-only experience
 
@@ -529,18 +529,33 @@ graph TD
 - **Upstream:** §4.6/4.8/6.5, AC-E16. Blocked by Phase 1 approval.
 - **File impact (M):** `app/Http/Controllers/Sakip/DataCollectionController.php`,
   `resources/views/sakip/data-collection/show.blade.php`,
-  `tests/Feature/EvidenceIntegrityPresentationTest.php`, `docs/ARCHITECTURE.md`.
-- [ ] **RED:** Compare existing locked GET behavior with the specified lock
+  `tests/Feature/EvidenceIntegrityLockedDetailTest.php`,
+  `tests/Feature/PerformanceDataLockTest.php`,
+  `tests/Browser/evidence-integrity-locked-detail.js`, `docs/ARCHITECTURE.md`,
+  and `docs/evidence/evidence-integrity-phase2/locked-detail.json`.
+- [x] **RED:** Compare existing locked GET behavior with the specified lock
   copy, retained evidence names/download links and absence of ordinary
   mutation controls for a collector and Super Admin. Keep the authorized
   withdrawal exception on the applicable state and actor. Record any gap.
-- [ ] **GREEN:** Apply only the missing read-only behavior in the existing
+  The new presentation suite records six lock-copy failures and one
+  Super-Admin `submitted` control failure (`validate` and `reject` remain
+  visible). Evidence-name/download cases pass for both readers; the existing
+  withdrawal suite passes 15 tests and 51 assertions.
+- [x] **GREEN:** Apply only the missing read-only behavior in the existing
   detail flow. Preserve authorization and download policy. Document new
   public seams and test boundaries in `docs/ARCHITECTURE.md`.
-- [ ] **VERIFY:** Run `EvidenceIntegrityPresentationTest`,
-  `PerformanceDataLockTest`, `EvidenceDownloadLocalOnlyTest` and
-  `PerformanceDataWithdrawTest`. Capture the isolated browser lock cases.
-- [ ] **COMMIT:** `fix(data-collection): complete locked read-only detail`.
+- [x] **VERIFY:** Run `EvidenceIntegrityLockedDetailTest`,
+  `EvidenceIntegrityPresentationTest`, `PerformanceDataLockTest`,
+  `EvidenceDownloadLocalOnlyTest` and `PerformanceDataWithdrawTest`. Capture
+  the isolated browser lock cases.
+  The suites passed with 78 tests and 388 assertions; Pint passed. The
+  isolated browser run passed all seven Ticket-010 acceptance cases across
+  collector and Super Admin locked states. Evidence is recorded at
+  `docs/evidence/evidence-integrity-phase2/locked-detail.json`. Its separate
+  390 px overflow diagnostic remains positive for the collector's submitted
+  detail; mobile overflow is not an AC-E16 acceptance condition and remains
+  a responsive follow-up.
+- [x] **COMMIT:** `fix(data-collection): complete locked read-only detail`.
 
 - [ ] **VERIFY PHASE 2:** Run the full gates in Section 6 and hand over the
   browser, coverage, runtime, transaction and engine evidence.

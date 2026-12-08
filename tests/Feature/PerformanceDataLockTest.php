@@ -210,7 +210,7 @@ class PerformanceDataLockTest extends EvidenceIntegrityTestCase
         $this->actingAs($this->superAdmin)
             ->get(route('sakip.data-collection.show', $record))
             ->assertOk()
-            ->assertSee('Data berstatus diajukan, tervalidasi, atau disetujui tidak dapat diubah.')
+            ->assertSee('Data terkunci; perubahan tidak diizinkan.')
             ->assertDontSee(route('sakip.data-collection.edit', $record), false);
     }
 
