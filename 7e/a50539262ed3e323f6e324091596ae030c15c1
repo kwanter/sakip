@@ -1,0 +1,37 @@
+app/Services/PerformanceDataUpdateService.php
+  s_cc66219e35a4ef::t_b46d251aaeebcf 35-36,184
+  s_cc66219e35a4ef::t_3406f18d8a35af 50,53,131,142,185-187,210-273
+  s_cc66219e35a4ef::t_8fe78a3d732f42 136-137,141,146
+  s_cc66219e35a4ef::t_6408ae04722b73 274
+tests/Feature/EvidenceIntegrityTransactionsTest.php
+  s_cc66219e35a4ef::t_bd8107f2cc629f 225-238
+  s_cc66219e35a4ef::t_d54c437732057f 27-30,32-75,85-110,114-118,120-122,125-131
+  s_cc66219e35a4ef::t_abc652765a2ba1 111-113,530
+  s_cc66219e35a4ef::t_168510b94e6c8d 308
+  s_cc66219e35a4ef::t_3c8704f78d61fb 31,76-84,119,313
+  s_cc66219e35a4ef::t_04cd249f61c270 123-124
+  s_cc66219e35a4ef::t_bcdbacffcae72c 132-162,165-171,195-224,239-240
+  s_cc66219e35a4ef::t_07d9ac9dab23a4 382,386
+  s_cc66219e35a4ef::t_db66877dff205b 172-180,182-185,187-191,193-194
+  s_cc66219e35a4ef::t_0288067e5f27ac 10,14-15,163-164,181,186,192
+  s_cc66219e35a4ef::t_a70e557edb8fbe 268-269
+  s_cc66219e35a4ef::t_3c13fae54eacd9 314
+app/Http/Controllers/Sakip/DataCollectionController.php
+  s_cc66219e35a4ef::t_7164e21335ea15 650
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ea50539262ed3e323f6e324091596ae030c15c1",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
