@@ -15,6 +15,8 @@ abstract class TestCase extends BaseTestCase
 {
     use RefreshDatabase;
 
+    private static int $memoryCleanupCounter = 0;
+
     /**
      * Indicates whether the default seeder should run before each test.
      */
@@ -56,7 +58,8 @@ abstract class TestCase extends BaseTestCase
         }
         unset($current);
 
-        if (memory_get_usage(true) > 64 * 1024 * 1024) {
+        // Collect in batches once the suite is large enough to need it.
+        if (++self::$memoryCleanupCounter % 10 === 0 && memory_get_usage(true) > 64 * 1024 * 1024) {
             gc_collect_cycles();
             gc_mem_caches();
         }

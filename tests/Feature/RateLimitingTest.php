@@ -30,6 +30,10 @@ class RateLimitingTest extends TestCase
     {
         parent::setUp();
 
+        // Throttle tests exercise real HTTP requests, not authentication timing.
+        config(['auth.timebox_duration' => 0]);
+        auth()->forgetGuards();
+
         RateLimiter::clear('login');
         RateLimiter::clear('api');
         RateLimiter::clear('api_strict');

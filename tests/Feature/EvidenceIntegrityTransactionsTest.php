@@ -9,7 +9,9 @@ use App\Models\PerformanceData;
 use App\Models\PerformanceIndicator;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Target;
 use App\Models\User;
+use App\Services\DataValidationService;
 use App\Services\PerformanceDataUpdateService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -24,6 +26,272 @@ use Tests\Support\EvidenceIntegrityTestCase;
 
 class EvidenceIntegrityTransactionsTest extends EvidenceIntegrityTestCase
 {
+    private function submissionFixture(): array
+    {
+        $institution = Instansi::factory()->create();
+        $actor = User::factory()->create(['instansi_id' => $institution->id]);
+        $actor->assignRole(Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']));
+        $this->actingAs($actor);
+        $indicator = PerformanceIndicator::factory()->create(['instansi_id' => $institution->id, 'measurement_type' => 'percentage']);
+        $record = PerformanceData::factory()->draft()->create([
+            'performance_indicator_id' => $indicator->id, 'created_by' => $actor->id,
+            'submitted_by' => $actor->id, 'actual_value' => 70, 'period' => now()->format('Y-m'),
+            'created_at' => now()->startOfMonth(), 'collected_at' => null,
+            'data_source' => null, 'collection_method' => null, 'validation_notes' => 'Reviewer note',
+            'metadata' => ['unrelated' => 'keep', 'data_collection' => ['validation_result' => ['errors' => ['old error']]]],
+            'validated_at' => null, 'validated_by' => null,
+        ]);
+
+        return [$actor, $record, $indicator];
+    }
+
+    public function test_explicit_submit_uses_real_validation_and_official_annual_target(): void
+    {
+        [$actor, $record, $indicator] = $this->submissionFixture();
+        Target::factory()->create([
+            'performance_indicator_id' => $indicator->id, 'year' => (int) now()->format('Y'),
+            'target_value' => 100, 'minimum_value' => 0, 'created_by' => $actor->id, 'updated_by' => $actor->id,
+        ]);
+        $response = $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit',
+            'metadata' => ['unrelated' => 'tampered', 'data_collection' => ['validation_result' => ['errors' => ['client']]]],
+        ]);
+
+        $response->assertOk();
+        $this->assertSame('submitted', $record->fresh()->status);
+        $this->assertNull($record->fresh()->collected_at);
+        $this->assertSame('Reviewer note', $record->fresh()->validation_notes);
+        $this->assertSame('keep', $record->fresh()->metadata['unrelated']);
+        $this->assertSame([], $record->fresh()->metadata['data_collection']['validation_result']['errors']);
+        $this->assertNotEmpty($record->fresh()->metadata['data_collection']['validation_result']['warnings']);
+        $this->assertContains('Sumber data disarankan untuk ketertelusuran.', $record->fresh()->metadata['data_collection']['validation_result']['warnings']);
+        $response->assertHeader('X-Performance-Data-Status', 'submitted')->assertHeader('X-Evidence-Cleanup', 'none')
+            ->assertJsonPath('data.id', $record->id)->assertJsonPath('data.redirect', route('sakip.data-collection.show', $record))
+            ->assertJsonPath('data.performance_percentage', 80)->assertJsonPath('data.validation_errors', []);
+    }
+
+    public function test_returned_record_saved_as_draft_keeps_the_last_submission_fields_until_the_next_submit(): void
+    {
+        [$actor, $record] = $this->submissionFixture();
+        // A different collector submitted the version that was later returned.
+        $previousSubmitter = User::factory()->create(['instansi_id' => $record->instansi_id]);
+        $lastSubmission = now()->subDay()->startOfSecond();
+        $record->update(['status' => 'rejected', 'submitted_at' => $lastSubmission, 'submitted_by' => $previousSubmitter->id]);
+
+        // The fields record the last submission and feed ownership (spec 4.6,
+        // PerformanceDataPolicy), so a return to draft keeps them.
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 75, 'intent' => 'save_draft',
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'draft');
+
+        $record->refresh();
+        $this->assertSame('draft', $record->status);
+        $this->assertTrue($lastSubmission->equalTo($record->submitted_at));
+        $this->assertSame($previousSubmitter->id, $record->submitted_by);
+
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit',
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'submitted');
+
+        $record->refresh();
+        $this->assertSame('submitted', $record->status);
+        $this->assertSame($actor->id, $record->submitted_by);
+        $this->assertTrue($record->submitted_at->isAfter($lastSubmission));
+    }
+
+    public function test_real_validation_error_prevents_submission_and_persists_server_errors(): void
+    {
+        [, $record] = $this->submissionFixture();
+        $response = $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 150, 'intent' => 'submit',
+        ]);
+
+        $response->assertOk()->assertHeader('X-Performance-Data-Status', 'draft');
+        $this->assertSame('draft', $record->fresh()->status);
+        $errors = $record->fresh()->metadata['data_collection']['validation_result']['errors'];
+        $this->assertNotEmpty($errors);
+        $this->assertContains('Nilai pengukuran melebihi batas maksimum 100.', $errors);
+        $response->assertJsonPath('data.validation_errors', $errors);
+        $this->assertSame('Reviewer note', $record->fresh()->validation_notes);
+    }
+
+    public function test_real_validator_false_validity_keeps_edit_as_draft(): void
+    {
+        [, $record] = $this->submissionFixture();
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 150, 'intent' => 'submit', 'collected_at' => now()->addDay()->format('Y-m-d'),
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'draft');
+        $validation = $record->fresh()->metadata['data_collection']['validation_result'];
+        $this->assertFalse($validation['is_valid']);
+        $this->assertCount(2, $validation['errors']);
+        $this->assertContains('Tanggal pengumpulan tidak boleh di masa depan.', $validation['errors']);
+    }
+
+    public function test_legacy_period_validation_error_is_localized(): void
+    {
+        [, $record] = $this->submissionFixture();
+        $record->update(['period' => now()->format('Y-m-d')]);
+        $response = $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit',
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'draft');
+        $this->assertContains('Periode harus berformat tahun-bulan (YYYY-MM).', $response->json('data.validation_errors'));
+    }
+
+    #[DataProvider('legacyIntents')]
+    public function test_omitted_intent_saves_draft_even_with_legacy_status(array $extra): void
+    {
+        [, $record] = $this->submissionFixture();
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, ...$extra,
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'draft')
+            ->assertJsonStructure(['data' => ['performance_percentage']])
+            ->assertJsonPath('data.performance_percentage', null);
+        $this->assertSame('draft', $record->fresh()->status);
+    }
+
+    public static function legacyIntents(): array
+    {
+        return [[[]], [['status' => 'pending']], [['status' => 'submitted']]];
+    }
+
+    #[DataProvider('missingOrZeroTargets')]
+    public function test_missing_or_zero_official_target_has_null_percentage_without_blocking_submission(bool $createTarget): void
+    {
+        [$actor, $record, $indicator] = $this->submissionFixture();
+        if ($createTarget) {
+            Target::factory()->create([
+                'performance_indicator_id' => $indicator->id, 'year' => (int) now()->format('Y'),
+                'target_value' => 0, 'minimum_value' => 0, 'created_by' => $actor->id, 'updated_by' => $actor->id,
+            ]);
+        }
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit',
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'submitted')
+            ->assertJsonStructure(['data' => ['performance_percentage']])
+            ->assertJsonPath('data.performance_percentage', null);
+        $this->assertSame('submitted', $record->fresh()->status);
+    }
+
+    public static function missingOrZeroTargets(): array
+    {
+        return [[false], [true]];
+    }
+
+    public function test_collection_date_is_retained_or_cleared_only_when_requested(): void
+    {
+        [, $record] = $this->submissionFixture();
+        $date = now()->startOfMonth()->format('Y-m-d');
+        $record->update(['collected_at' => $date]);
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'save_draft',
+        ])->assertOk()->assertHeader('X-Performance-Data-Status', 'draft');
+        $this->assertSame($date, $record->fresh()->collected_at->format('Y-m-d'));
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'save_draft', 'collected_at' => null,
+        ])->assertOk();
+        $this->assertNull($record->fresh()->collected_at);
+    }
+
+    #[DataProvider('targetRatios')]
+    public function test_official_target_projection_handles_signed_values(float $target, float $actual, float $expected): void
+    {
+        [$actor, $record, $indicator] = $this->submissionFixture();
+        Target::factory()->create([
+            'performance_indicator_id' => $indicator->id, 'year' => (int) now()->format('Y'),
+            'target_value' => $target, 'minimum_value' => 0, 'created_by' => $actor->id, 'updated_by' => $actor->id,
+        ]);
+        $record->update(['actual_value' => $actual]);
+        $this->assertSame($expected, app(PerformanceDataUpdateService::class)->performancePercentage($record->fresh()));
+    }
+
+    public static function targetRatios(): array
+    {
+        return [[-100, -250, 200], [-100, 20, 0], [100, -20, 0], [100, 250, 250], [60, 50, 83.33]];
+    }
+
+    public function test_invalid_intent_is_rejected_without_mutation(): void
+    {
+        [, $record] = $this->submissionFixture();
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'approve',
+        ])->assertUnprocessable()->assertJsonValidationErrors('intent');
+        $this->assertSame(70.0, (float) $record->fresh()->actual_value);
+        $this->assertSame(0, AuditLog::query()->whereIn('action', ['UPDATE', 'DELETE'])->count());
+    }
+
+    #[DataProvider('validationResults')]
+    public function test_submission_uses_validity_and_error_cardinality(array $result, string $status): void
+    {
+        [, $record] = $this->submissionFixture();
+        $validator = \Mockery::mock(DataValidationService::class);
+        $validator->shouldReceive('validatePerformanceData')->once()->andReturn($result);
+        $this->app->instance(DataValidationService::class, $validator);
+        $response = $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit',
+        ]);
+        $response->assertOk()->assertHeader('X-Performance-Data-Status', $status);
+        $this->assertSame($status, $record->fresh()->status);
+        $this->assertCount(count($result['errors']), $record->fresh()->metadata['data_collection']['validation_result']['errors']);
+    }
+
+    public static function validationResults(): array
+    {
+        return [
+            [['is_valid' => false, 'errors' => [], 'warnings' => [], 'suggestions' => [], 'quality_score' => 60], 'draft'],
+            [['is_valid' => true, 'errors' => ['Error'], 'warnings' => [], 'suggestions' => [], 'quality_score' => 80], 'draft'],
+            [['is_valid' => true, 'errors' => [], 'warnings' => ['Warning'], 'suggestions' => [], 'quality_score' => 90], 'submitted'],
+        ];
+    }
+
+    #[DataProvider('malformedValidationResults')]
+    public function test_malformed_validation_rolls_back_upload_and_requested_removal(array $result): void
+    {
+        $disk = Storage::fake('local');
+        [$actor, $record] = $this->submissionFixture();
+        $originalMetadata = $record->metadata;
+        $document = EvidenceDocument::forceCreate([
+            'performance_data_id' => $record->id, 'file_name' => 'original.pdf',
+            'file_path' => 'evidence_documents/original.pdf', 'file_type' => 'application/pdf',
+            'file_size' => 14, 'uploaded_by' => $actor->id,
+        ]);
+        $disk->put($document->file_path, 'original bytes');
+        $validator = \Mockery::mock(DataValidationService::class);
+        $removedAtValidation = false;
+        $validator->shouldReceive('validatePerformanceData')->once()->andReturnUsing(function () use ($document, $result, &$removedAtValidation) {
+            $removedAtValidation = EvidenceDocument::withTrashed()->findOrFail($document->id)->trashed();
+
+            return $result;
+        });
+        $this->app->instance(DataValidationService::class, $validator);
+
+        $this->putJson(route('sakip.data-collection.update', $record), [
+            'actual_value' => 80, 'intent' => 'submit', 'existing_files' => [],
+            'evidence_files' => [UploadedFile::fake()->createWithContent('new.pdf', "%PDF-1.4\nnew\n%%EOF\n")],
+        ])->assertStatus(500);
+        $this->assertTrue($removedAtValidation);
+        $this->assertSame(70.0, (float) $record->fresh()->actual_value);
+        $this->assertSame('draft', $record->fresh()->status);
+        $this->assertSame($originalMetadata, $record->fresh()->metadata);
+        $this->assertDatabaseHas('evidence_documents', ['id' => $document->id, 'deleted_at' => null]);
+        $this->assertSame('original bytes', $disk->get($document->file_path));
+        $this->assertSame([$document->file_path], $disk->allFiles('evidence_documents'));
+        $this->assertSame(0, AuditLog::query()->whereIn('action', ['UPDATE', 'DELETE'])->count());
+    }
+
+    public static function malformedValidationResults(): array
+    {
+        $valid = ['is_valid' => true, 'errors' => [], 'warnings' => [], 'suggestions' => [], 'quality_score' => 100];
+
+        return [
+            [array_diff_key($valid, ['warnings' => true])],
+            [[...$valid, 'is_valid' => 'true']],
+            [[...$valid, 'errors' => ['bad' => 'error']]],
+            [[...$valid, 'warnings' => [42]]],
+            [[...$valid, 'suggestions' => 'invalid']],
+            [[...$valid, 'quality_score' => INF]],
+        ];
+    }
+
     public function test_lost_commit_confirmation_preserves_evidence_and_connection_reuse(): void
     {
         $disk = Storage::fake('local');

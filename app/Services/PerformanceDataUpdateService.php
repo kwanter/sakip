@@ -69,7 +69,8 @@ class PerformanceDataUpdateService
                     'actual_value' => 'required|numeric',
                     'data_source' => 'nullable|string|max:255',
                     'collection_method' => 'nullable|string|max:100',
-                    'status' => 'nullable|in:draft,submitted',
+                    'intent' => 'sometimes|required|in:save_draft,submit',
+                    'collected_at' => 'sometimes|nullable|date',
                     'evidence_files' => 'nullable|array|max:10',
                     'evidence_files.*' => 'nullable|file|max:10240|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png',
                     'existing_files' => 'sometimes|array',
@@ -101,30 +102,20 @@ class PerformanceDataUpdateService
                 }
 
                 $oldValues = $record->toArray();
-                $status = ($validated['status'] ?? null) === 'submitted' ? 'submitted' : 'draft';
                 $attributes = [
                     'actual_value' => $validated['actual_value'],
-                    'status' => $status,
+                    'status' => 'draft',
                     'updated_by' => $principal->id,
                 ];
-                foreach (['notes', 'data_source', 'collection_method'] as $field) {
+                foreach (['notes', 'data_source', 'collection_method', 'collected_at'] as $field) {
                     if (array_key_exists($field, $validated)) {
                         $attributes[$field] = $validated[$field];
                     }
-                }
-                if ($status === 'submitted') {
-                    $attributes['submitted_at'] = $record->submitted_at ?? now();
-                    $attributes['submitted_by'] = $principal->id;
                 }
                 $record->update($attributes);
 
                 if (! empty($validated['evidence_files'])) {
                     $this->evidenceService->storePerformanceUploads(array_filter($validated['evidence_files']), $record, $createdPaths);
-                }
-
-                $validation = $this->validationService->validatePerformanceData($record);
-                if (! $validation['is_valid']) {
-                    $record->update(['validation_notes' => json_encode($validation['errors'])]);
                 }
 
                 $operationId = (string) Str::uuid();
@@ -162,6 +153,21 @@ class PerformanceDataUpdateService
                     ]);
                 }
 
+                $validation = $this->validateResult($this->validationService->validatePerformanceData($record, ['period' => 'required|date_format:Y-m']));
+                $metadata = $record->metadata ?? [];
+                $collection = is_array($metadata['data_collection'] ?? null) ? $metadata['data_collection'] : [];
+                $collection['validation_result'] = $validation;
+                $metadata['data_collection'] = $collection;
+                $updates = ['metadata' => $metadata];
+                // submitted_at/submitted_by record the last submission and feed
+                // ownership (PerformanceDataPolicy); only a new submit overwrites them.
+                if (($validated['intent'] ?? 'save_draft') === 'submit' && $validation['is_valid'] && $validation['errors'] === []) {
+                    $updates['status'] = 'submitted';
+                    $updates['submitted_at'] = now();
+                    $updates['submitted_by'] = $principal->id;
+                }
+                $record->update($updates);
+
                 AuditLog::create([
                     'user_id' => $principal->id,
                     'instansi_id' => $record->instansi_id,
@@ -175,7 +181,7 @@ class PerformanceDataUpdateService
                 $result = [
                     'record_id' => $record->id,
                     'status' => $record->status,
-                    'performance_percentage' => $record->calculateAchievement(),
+                    'performance_percentage' => $this->performancePercentage($record),
                     'validation_result' => $validation,
                     'cleanup_status' => 'none',
                 ];
@@ -212,6 +218,78 @@ class PerformanceDataUpdateService
             }
             throw $e;
         }
+    }
+
+    public function performancePercentage(PerformanceData $record): ?float
+    {
+        $target = $record->getTarget();
+        if (! $target || (float) $target->target_value == 0.0) {
+            return null;
+        }
+        $actual = (float) $record->actual_value;
+        $value = (float) $target->target_value;
+        if ($value < 0) {
+            return $actual < 0 ? min(200, abs($actual / $value) * 100) : 0.0;
+        }
+
+        return $actual < 0 ? 0.0 : round($actual / $value * 100, 2);
+    }
+
+    private function validateResult(array $result): array
+    {
+        if (! isset($result['is_valid'], $result['quality_score']) || ! is_bool($result['is_valid'])
+            || (! is_int($result['quality_score']) && ! is_float($result['quality_score'])) || ! is_finite((float) $result['quality_score'])) {
+            throw new \UnexpectedValueException('Malformed validation result.');
+        }
+        foreach (['errors', 'warnings', 'suggestions'] as $field) {
+            if (! isset($result[$field]) || ! is_array($result[$field]) || ! array_is_list($result[$field])) {
+                throw new \UnexpectedValueException('Malformed validation result.');
+            }
+            foreach ($result[$field] as $message) {
+                if (! is_string($message)) {
+                    throw new \UnexpectedValueException('Malformed validation result.');
+                }
+            }
+            $result[$field] = array_map(fn ($message) => $this->localizeValidationMessage($message), $result[$field]);
+        }
+
+        return array_intersect_key($result, array_flip(['is_valid', 'errors', 'warnings', 'suggestions', 'quality_score']));
+    }
+
+    private function localizeValidationMessage(string $message): string
+    {
+        $messages = [
+            'Data source is recommended for traceability' => 'Sumber data disarankan untuk ketertelusuran.',
+            'Provide the source of this data' => 'Cantumkan sumber data ini.',
+            'Collection method is recommended' => 'Metode pengumpulan disarankan.',
+            'Specify how this data was collected' => 'Cantumkan metode pengumpulan data.',
+            'Significant deviation from historical average' => 'Data menyimpang secara signifikan dari rata-rata sebelumnya.',
+            'Verify data accuracy and provide explanation for variation' => 'Periksa keakuratan data dan jelaskan perubahannya.',
+            'Unusual change from previous period' => 'Perubahan dari periode sebelumnya tidak lazim.',
+            'Provide justification for significant change' => 'Berikan alasan atas perubahan yang signifikan.',
+            'Data collection date is far from reporting period' => 'Tanggal pengumpulan jauh dari periode pelaporan.',
+            'Ensure data collection timing is appropriate' => 'Pastikan waktu pengumpulan data sesuai.',
+            'Data collection date cannot be in the future' => 'Tanggal pengumpulan tidak boleh di masa depan.',
+            'Validation date cannot be before collection date' => 'Tanggal validasi tidak boleh sebelum tanggal pengumpulan.',
+            'Validation date is old' => 'Tanggal validasi sudah lama.',
+            'Consider re-validating data' => 'Pertimbangkan untuk memvalidasi ulang data.',
+            'Count value should be an integer' => 'Nilai jumlah sebaiknya berupa bilangan bulat.',
+            'Consider rounding to the nearest integer' => 'Pertimbangkan pembulatan ke bilangan bulat terdekat.',
+            'System error during validation' => 'Terjadi kesalahan sistem saat validasi.',
+            'The period field must match the format Y-m.' => 'Periode harus berformat tahun-bulan (YYYY-MM).',
+        ];
+        if (isset($messages[$message])) {
+            return $messages[$message];
+        }
+        if (preg_match('/^(Percentage|Ratio|Count|Index) value cannot be negative$/', $message)) {
+            return 'Nilai pengukuran tidak boleh negatif.';
+        }
+        if (preg_match('/^(Percentage|Ratio|Count|Index) value exceeds maximum of (\d+)$/', $message, $matches)) {
+            return 'Nilai pengukuran melebihi batas maksimum '.$matches[2].'.';
+        }
+        $this->logWarning('Unrecognized validation diagnostic', ['message' => $message]);
+
+        return 'Hasil validasi memerlukan pemeriksaan.';
     }
 
     public function retryEvidenceCleanup(User $actor, string $documentId): array

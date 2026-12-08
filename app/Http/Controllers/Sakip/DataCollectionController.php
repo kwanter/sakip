@@ -651,9 +651,11 @@ class DataCollectionController extends Controller
             'data' => [
                 'id' => $result['record_id'],
                 'redirect' => route('sakip.data-collection.show', $result['record_id']),
+                'performance_percentage' => $result['performance_percentage'],
                 'validation_errors' => $result['validation_result']['errors'] ?? [],
             ],
-        ])->header('X-Evidence-Cleanup', $result['cleanup_status']);
+        ])->header('X-Evidence-Cleanup', $result['cleanup_status'])
+            ->header('X-Performance-Data-Status', $result['status']);
     }
 
     /**

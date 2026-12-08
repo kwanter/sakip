@@ -53,10 +53,10 @@ class DataValidationService
      *
      * @return array Validation result with is_valid, errors, warnings, suggestions, quality_score
      */
-    public function validatePerformanceData(PerformanceData $performanceData): array
+    public function validatePerformanceData(PerformanceData $performanceData, array $additionalRules = []): array
     {
         try {
-            return $this->performanceDataValidator->validate($performanceData);
+            return $this->performanceDataValidator->validate($performanceData, $additionalRules);
         } catch (\Exception $e) {
             Log::error('Error validating performance data: '.$e->getMessage());
 

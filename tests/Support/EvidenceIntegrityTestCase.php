@@ -32,6 +32,9 @@ abstract class EvidenceIntegrityTestCase extends TestCase
                 'database' => self::$databasePath,
                 'url' => null,
                 'foreign_key_constraints' => true,
+                // The file is a throwaway; skipping the per-commit fsync is the
+                // single largest harness cost and does not change visibility.
+                'synchronous' => 'OFF',
             ],
         ]);
 
@@ -45,11 +48,13 @@ abstract class EvidenceIntegrityTestCase extends TestCase
         } else {
             $schema = $connection->getSchemaBuilder();
             $schema->withoutForeignKeyConstraints(function () use ($connection, $schema): void {
-                foreach ($schema->getTableListing(schema: 'main', schemaQualified: false) as $table) {
-                    if ($table !== 'migrations') {
-                        $connection->table($table)->truncate();
+                $connection->transaction(function () use ($connection, $schema): void {
+                    foreach ($schema->getTableListing(schema: 'main', schemaQualified: false) as $table) {
+                        if ($table !== 'migrations') {
+                            $connection->table($table)->truncate();
+                        }
                     }
-                }
+                });
             });
         }
 

@@ -246,7 +246,7 @@ class DataCollectionWebFlowTest extends EvidenceIntegrityTestCase
         $row = PerformanceData::factory()->create([
             'performance_indicator_id' => $this->indicatorA->id,
             'instansi_id' => $this->instansiA->id,
-            'period' => date('Y').'-04-01',
+            'period' => now()->format('Y-m'),
             'actual_value' => 80,
             'status' => 'draft',
             'data_source' => 'Sistem Alpha',
@@ -254,6 +254,8 @@ class DataCollectionWebFlowTest extends EvidenceIntegrityTestCase
             'submitted_by' => $this->collectorA->id,
             'created_by' => $this->collectorA->id,
             'updated_by' => $this->collectorA->id,
+            'submitted_at' => null,
+            'validated_at' => null,
         ]);
 
         Storage::disk('local')->put('evidence_documents/own-evidence.pdf', 'OWN');
@@ -303,6 +305,7 @@ class DataCollectionWebFlowTest extends EvidenceIntegrityTestCase
             ->put(route('sakip.data-collection.update', $row), [
                 'actual_value' => 92,
                 'status' => 'submitted',
+                'intent' => 'submit',
                 'notes' => 'Koreksi data',
                 'delete_evidence' => [$ownEvidence->id, $foreignEvidence->id],
             ])

@@ -217,6 +217,10 @@ php artisan test --coverage              # line coverage (PCOV is installed; bra
     commit result cannot be confirmed. `EvidenceIntegrityTransactionsTest`
     exercises the HTTP response and connection reuse with a real SQLite commit
     and a separate observer connection.
+  - Evidence update percentage: `PerformanceDataUpdateService::performancePercentage()`
+    resolves the official annual target and projects a nullable percentage.
+    `EvidenceIntegrityTransactionsTest` covers signed target values and the
+    HTTP save result; the same projection can be used by authorized reads.
   - Protected administrative User mutations (Slice 1, 2026-10-11):
     `UserPolicy::manageProtectedAccount()` supplies the target-only restriction
     shared by active update, deletion, role-assignment and permission-assignment
