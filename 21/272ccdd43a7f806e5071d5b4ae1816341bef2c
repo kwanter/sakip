@@ -1,0 +1,24 @@
+app/Http/Controllers/Sakip/DataCollectionController.php
+  h_00672522f4dbdd 18,501,520-521,553,569,598-603,614-616
+docs/ARCHITECTURE.md
+  h_00672522f4dbdd 158,198
+plan/plan-evidence-integrity-locking.md
+  h_00672522f4dbdd 414,418-436,440-454,458-464
+resources/views/sakip/data-collection/edit.blade.php
+  h_00672522f4dbdd 26-36,47,50-51,115-121,148-156,192-199,235,239,361,363,365,369,373,391-398,401-402,405-407,409-411,422-425,428-446,458-464,467-468
+tests/Browser/evidence-integrity-edit-form.js
+  h_00672522f4dbdd 1-234
+tests/Feature/EvidenceIntegrityPresentationTest.php
+  h_00672522f4dbdd 1-277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21272ccdd43a7f806e5071d5b4ae1816341bef2c",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
