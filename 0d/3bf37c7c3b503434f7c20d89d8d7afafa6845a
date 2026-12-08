@@ -1,0 +1,43 @@
+tests/TestCase.php
+  s_cc66219e35a4ef::t_36e85ed553eb85 18-19,61-62
+tests/Feature/RateLimitingTest.php
+  s_cc66219e35a4ef::t_c5080109b75653 33-36
+app/Services/DataValidationService.php
+  s_cc66219e35a4ef::t_5a5314fad0ace5 56,59
+app/Services/PerformanceDataUpdateService.php
+  s_cc66219e35a4ef::t_5a5314fad0ace5 72-73,107,110,156-170,184
+  s_cc66219e35a4ef::t_fb456245330f41 279
+  s_cc66219e35a4ef::t_456413614a06dc 223-278,280-294
+app/Http/Controllers/Sakip/DataCollectionController.php
+  s_cc66219e35a4ef::t_456413614a06dc 654,657-658
+docs/ARCHITECTURE.md
+  s_cc66219e35a4ef::t_473f472901418d 220-223
+tests/Feature/DataCollectionWebFlowTest.php
+  s_cc66219e35a4ef::t_7da071ab28f3c3 249,257-258,308
+tests/Feature/EvidenceIntegrityTransactionsTest.php
+  s_cc66219e35a4ef::t_487c090a4076fb 147,155-177
+  s_cc66219e35a4ef::t_6a2447e97dba1e 118-129,154
+  s_cc66219e35a4ef::t_713113d899c9c1 12,14,29-66,68-112,114-117,140-146,148-153,210-245
+  s_cc66219e35a4ef::t_c5676010410f31 246-258,265-270,272-294
+  s_cc66219e35a4ef::t_246dc084902ffb 259-264,271
+  s_cc66219e35a4ef::t_7b0f812ebfcb55 67,113,178-209
+  s_cc66219e35a4ef::t_509d84a900d168 130-139
+tests/Support/EvidenceIntegrityTestCase.php
+  s_cc66219e35a4ef::t_62dbb86aa9d4fe 51-55,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d3bf37c7c3b503434f7c20d89d8d7afafa6845a",
+  "prompts": {},
+  "sessions": {
+    "s_cc66219e35a4ef": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f64-e1d7-7e81-b4a5-9cf08133d866",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
