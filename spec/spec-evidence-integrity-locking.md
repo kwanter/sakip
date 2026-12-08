@@ -1,9 +1,9 @@
 ---
 title: "Technical Specification: Evidence Integrity Locking"
-version: 1.0
+version: 1.3
 date_created: 2026-10-28
-last_updated: 2026-10-28
-status: Draft
+last_updated: 2026-12-07
+status: Approved
 upstream_prd: docs/prd/prd-evidence-integrity-locking.md
 upstream_prd_version: 1.1
 target_plan: /plan/plan-evidence-integrity-locking.md
@@ -42,37 +42,35 @@ Server enforcement is mandatory from Phase 1.
   `EvidenceDocumentService::deleteEvidence`, or model force deletion.
   They are separate deletion paths. The new PUT service must not delegate
   to their current pre-commit physical deletion helpers.
+- Changing the standalone evidence DELETE route or the shared
+  `EvidenceDocumentPolicy::delete` behavior used by that route.
 - Changing download authorization, adding public-disk download fallback,
   or migrating deployed legacy evidence files.
 - Changing shared quality scoring or annual Target business rules.
 
-### 1.2 Open Questions and Assumptions
+### 1.2 Confirmed Decisions and Operational Follow-Up
 
-**ASSUMPTIONS I'M MAKING:** the following reversible technical defaults
-are draft choices for the next clarification gate, not new product rights.
+Clarification iterations [1](../docs/audit/clarification-report-spec-evidence-integrity-locking-2026-10-28.md),
+[2](../docs/audit/clarification-report-spec-evidence-integrity-locking-2026-12-07.md)
+and [3](../docs/audit/clarification-report-spec-evidence-integrity-locking-2026-12-07-iteration-3.md)
+record the decisions below and the unknown-commit acceptance boundary.
 
 #### A-001: Missing Intent
 
-> [!WARNING]
-> **[ASSUMPTION A-001] Missing intent defaults to `save_draft`.** Existing
-> callers cannot accidentally submit because they omit the new field.
-> The old `status` request field is ignored as transition authority.
+**Confirmed:** missing `intent` defaults to `save_draft`. Only an explicit
+`submit` intent can submit. Legacy `status` has no transition authority.
 
 #### A-002: Transaction Ownership
 
-> [!WARNING]
-> **[ASSUMPTION A-002] The update service owns its outer transaction.**
-> Ambient transactions are rejected before effects. No current routed
-> caller needs nesting. Supporting nesting later requires a separately
-> specified upload-compensation and outer-rollback contract.
+**Confirmed:** the update service owns its outer transaction. Update and
+controlled cleanup retry reject an ambient transaction on the owner
+connection before effects. Nested composition requires a separate contract.
 
 #### A-003: Calculation Compatibility
 
-> [!WARNING]
-> **[ASSUMPTION A-003] Retain the legacy optional `target_value` only as a
-> response-calculation input.** It never changes an annual Target or a
-> PerformanceData column. GET views use the existing annual Target resolver.
-> This compatibility choice must be interrogated before implementation.
+**Confirmed (D-006):** only the official annual Target supplies the
+denominator on save and GET. Ignore legacy request `target_value`. A missing
+or zero official Target yields a null percentage and displays as a dash.
 
 **OPS-001 remains unanswered:** the rollout owner and deployed collector
 inventory require host evidence. No inventory is claimed or authorized
@@ -102,9 +100,11 @@ Use [CONTEXT.md](../CONTEXT.md) without introducing new domain synonyms.
 - **Removal:** soft deletion of one EvidenceDocument association, followed
   by physical cleanup. Its identifier, parent and path remain persisted.
 
-The parent owns institution and workflow state. EvidenceDocument has a
-`performance_data_id` relation, not independent `instansi_id` or `status`
-columns. No fixture may invent these columns to satisfy authorization.
+The parent owns institution and workflow state for PUT. EvidenceDocument
+has a `performance_data_id` relation and existing `instansi_id` and `status`
+columns added by the 2026-11-25 migration. Those document fields can differ
+from the parent and provide no PUT removal authority. Use the real schema
+and retain behavior that other routes rely on for those fields.
 
 **Relevant ADRs:** none. These choices are reversible service/transport
 decisions and do not pass the project's three-gate ADR threshold. Section 9
@@ -163,18 +163,30 @@ Do not leave an early controller `authorize('update')` call that masks the
 service's localized lock response after the policy gains a status check.
 For multipart uploads, POST plus `_method=PUT` reaches the same route.
 
+**Request order.** Authentication, CSRF, route binding, request size limits
+and throttling govern admission. Once the authenticated, in-scope record
+reaches the PUT flow, check `view`, persisted status and `update` authority
+before inspecting payload fields or validating uploaded files. The current
+route-level `secure.file.upload` runs too early for this contract. Apply the
+existing upload checks within the authorized PUT flow, before writes or file
+storage, and leave the middleware on other routes. The service repeats the
+authoritative status and authorization checks on the locked parent and runs
+the same payload validation for direct calls. For a locked record, even an
+invalid file in a request that passes admission gets the localized 403. For
+an authorized editable record, an invalid file or field gets a localized
+422 with field-keyed errors. Inaccessible bound records retain 404.
+
 | Input | Contract |
 | --- | --- |
 | `intent` | Optional `save_draft` or `submit`; default per A-001 |
 | `actual_value` | Required numeric value, persisted as existing decimal |
-| `target_value` | Optional nullable numeric calculation input; A-003 |
 | `notes` | Optional nullable string, maximum 1,000 characters |
 | `data_source` | Optional nullable string, maximum 255 characters |
 | `collection_method` | Optional nullable string, maximum 100 characters |
-| `collected_at` | Optional nullable date; domain validation may refuse submit |
+| `collected_at` | Optional nullable date for save and submit |
 | `existing_files` | Optional array of UUIDs; omission and empty differ |
-| `existing_files_present` | Optional multipart marker; if present, must be `1` |
-| `evidence_files` | Optional array of uploaded files |
+| `existing_files_present` | Optional multipart marker, value `1` if present |
+| `evidence_files` | Optional array of up to 10 uploaded files |
 
 Each upload retains the existing 10,240 KB limit and allowlist:
 `pdf,doc,docx,xls,xlsx,jpg,jpeg,png`. Validate the upload itself, not a client
@@ -187,7 +199,7 @@ invalid `actual_value` still yields 422 after authorization/status checks.
 `status`, `indicator_id`, `performance_indicator_id`, `instansi_id`, `year`,
 `period`, ownership/timestamps, `metadata`, `validation_errors`, file paths
 and disks are never writable through this contract. Extra legacy fields
-are ignored by the explicit allowlist; `status=pending` alone cannot submit.
+are ignored by the explicit allowlist, including `target_value` and `status`.
 Unknown `intent` values are 422, not silently treated as submission.
 
 **Retained-list normalization:**
@@ -223,7 +235,7 @@ retryEvidenceCleanup(User $actor, string $evidenceDocumentId): array;
 ```yaml
 record_id: UUID
 status: draft | submitted
-performance_percentage: number
+performance_percentage: number | null
 validation_result:
   is_valid: boolean
   errors: list<string>
@@ -270,11 +282,13 @@ for ordinary Gate consumers. The service invariant remains authoritative
 where Gate::before bypasses the policy. Neither bypasses tenant/ownership
 checks nor inheritance of actor-less global query access is permitted.
 
-`EvidenceDocumentPolicy::delete` must use the real parent relation and
-draft status, not nonexistent evidence fields. Require effective
-`sakip.admin` permission for non-Super-Admin deletion, using a check that
-denies safely when that permission is not provisioned. Do not mint it in
-production as part of this slice. Both update and deletion authority apply.
+For removal during PUT, use a dedicated authorization rule that evaluates
+the candidate against the locked parent and its active-document snapshot.
+Require effective `sakip.admin` authority for non-Super-Admin actors, using
+the existing safe authority resolver. Both parent-update and per-document
+removal authority are required. Do not add a permission or change the
+shared `EvidenceDocumentPolicy::delete` rule. Standalone evidence DELETE
+retains its existing authorization and behavior.
 
 The service additionally requires **pre-edit parent status `draft` for all
 removals**, including Super Admin. Saving a returned record as draft cannot
@@ -287,9 +301,9 @@ No DDL is introduced. Reuse existing columns and their current types:
 
 | Model | Existing storage used |
 | --- | --- |
-| PerformanceData | `actual_value`, notes, source/method/date, status, metadata |
+| PerformanceData | Value, notes, source/method/date, status, `metadata` |
 | EvidenceDocument | Parent UUID, file fields, upload tracking, `deleted_at` |
-| AuditLog | Actor/instansi, action/module/activity, JSON details and snapshots |
+| AuditLog | Actor, instansi, action, module, activity and JSON audit data |
 | Target | Existing annual resolver for display/calculation; no target writes |
 
 The server merges this owned namespace into PerformanceData metadata,
@@ -324,15 +338,24 @@ update-only override is `period => required|date_format:Y-m`, matching the
 seven-character persisted period. The default rules for other callers and
 the shared score formula remain unchanged.
 
-`collected_at` may be null on a draft, but the existing domain validator
-requires it for a clean submission. The form must let the collector supply
-it; do not fabricate a collection date from `now()` or weaken the validator.
-Use a real, coherent date/period fixture to prove a successful submission.
+**Collection date (confirmed):** `collected_at` remains optional for both
+save and submit. Omission retains the stored value and explicit `null`
+clears it. Preserve the existing validator behavior: basic validation uses
+`collected_at`, then `created_at`, then `now()` when neither exists. Temporal
+validation uses `collected_at` or `created_at`. These fallbacks are inputs
+to validation only. Do not persist a fallback into `collected_at` or add a
+submission precondition for a missing date. The form still allows the
+collector to supply a date.
 
-Evaluate the submission predicate on the actual typed result before
-presentation conversion. A malformed result or validator system failure
-must not submit. Preserve error cardinality and validity when localizing
-messages for this flow; do not drop errors or turn warnings into success.
+Before storing or localizing the result, require all five fields with the
+types in Section 4.2. `quality_score` must be a finite number and the
+three lists must contain only strings. A missing key or wrong type aborts
+the entire edit with HTTP 500 (D-004). Roll back all attempt changes, keep
+the original evidence intact, and compensate only new uploads after a
+confirmed rollback. Do not persist the malformed result or a success audit.
+The real validator's well-formed negative result, including its structured
+system-error result, follows the existing draft rule. Preserve its validity
+and error cardinality when localizing messages for this flow.
 
 The flow's saved/returned errors, warnings and suggestions are Indonesian
 strings. Translate known field/domain diagnostics at the update boundary,
@@ -357,11 +380,12 @@ event; preserve existing historical submission/reviewer timestamps and
 reviewer notes. Record the status change and actor in AuditLog. `created_by`,
 parent institution and indicator remain immutable; set `updated_by` server-side.
 
-For A-003, choose a supplied non-null `target_value`, including explicit
-zero, otherwise the existing annual Target's value. Preserve the existing
-helper's calculation outcomes exactly:
+Use the same read projection for the save result and a fresh authorized GET.
+Resolve the official annual Target from the record through `getTarget()` and
+calculate from the persisted `actual_value` (A-003/D-006):
 
-- Null/zero target: zero actual gives 0; a nonzero actual gives 100.
+- Missing or zero official Target: return `null` and display `—` on both
+  surfaces. Target availability adds no submission precondition.
 - Negative target and negative actual: absolute ratio times 100, capped at
   200, with no new rounding rule.
 - Negative target with nonnegative actual: 0.
@@ -375,22 +399,27 @@ outside scope. The calculation is not a persisted official Target edit.
 
 ### 4.4 Audit and HTTP Response Contract
 
-Keep the successful update response exactly:
+Preserve the successful update response keys and add the percentage:
 
 ```json
 {
   "success": true,
   "message": "Data kinerja berhasil diperbarui.",
   "data": {
+    "id": "4af6960b-e7ab-4115-a88a-d0a328aa856d",
+    "redirect": "/sakip/data-collection/4af6960b-e7ab-4115-a88a-d0a328aa856d",
     "performance_percentage": 80,
     "validation_errors": []
   }
 }
 ```
 
-HTTP 200 means the edit was saved; it does not alone mean it was submitted.
-`validation_errors` mirrors the saved result's errors. Preserve this JSON
-shape and expose these additional response headers for the corrected form:
+HTTP 200 means the edit was saved. The status header distinguishes draft
+from submitted. `data.id` identifies the updated record and `data.redirect`
+is the existing show route URL generated by the server. `performance_percentage`
+is a number or `null`, and
+`validation_errors` mirrors the saved result's errors. Preserve the JSON
+keys and expose these additional response headers for the corrected form:
 
 ```text
 X-Performance-Data-Status: draft | submitted
@@ -415,6 +444,14 @@ JSON denials have `success=false` and `message`; 422 also has field-keyed
 `errors`. Inaccessible bindings retain 404 without protected metadata.
 Ordinary database failures retain the current generic 500 message. Do not
 catch AuthorizationException or ValidationException and turn them into 500.
+Malformed validator results use the generic 500 response. An unknown commit
+outcome returns HTTP 500 with `success=false` and this `message`:
+
+> Hasil penyimpanan belum dapat dipastikan. Muat ulang data untuk memeriksa
+> perubahan sebelum mencoba lagi.
+
+Omit the success-only status and cleanup headers. The response exposes no
+paths or claim that the edit committed, rolled back or finished cleanup.
 
 Within the owner transaction, append one UPDATE audit for the record and
 one DELETE audit per authorized logical document removal. Set `module=SAKIP`
@@ -450,12 +487,29 @@ soft deletion. Do not use `forceDelete()` or pre-commit model cleanup hooks.
 record the candidate before writing. Track only paths created by this
 attempt. Storage `false` and exceptions abort the transaction. On a confirmed
 rollback, compensate those new paths only, logging parent/actor/path if
-compensation fails. Original evidence is never compensation input.
+compensation fails. Original evidence is never compensation input. On a
+confirmed rollback after a logical removal, emit an operational diagnostic
+for each requested removal with parent ID, document ID, disk and path, even
+when new-upload compensation succeeds. This is separate from the mutation
+audit rolled back with the edit.
 
 If a commit/connection failure leaves the commit outcome unknown, preserve
-new bytes and diagnostic candidate paths until the database outcome can be
-established. Do not delete a potentially committed upload or automatically
-retry the whole edit. A generic failure must not assert a proven rollback.
+new bytes and leave original bytes intact while the outcome is unknown.
+Record parent ID, actor ID and the candidate upload disk/path pairs in a
+structured unknown-commit diagnostic. Do not infer rollback from an
+exception or the transaction level, run compensation or cleanup, or replay
+the edit. Return the unknown-commit response in Section 4.4.
+
+**Callback lifetime (F-007):** Give each edit attempt its own cleanup guard,
+shared with every callback registered by that attempt. On the unknown-commit
+path, invalidate the guard before returning control to the caller. Check it
+before invoking the cleanup helper or performing any filesystem operation.
+If the runtime manager later delivers an invalidated callback, it must have
+no side effects. Its guard must stay invalid even if a later transaction on
+the same connection commits successfully or the earlier removal audit becomes
+readable. Leave unrelated transaction callbacks eligible to run. Later removal
+of the original file can occur through the existing authorized controlled
+retry, with its own committed-removal proof and safety checks.
 
 **Post-commit cleanup:** each callback handles its own false return or
 exception and continues to other documents. It cannot throw into the
@@ -468,9 +522,12 @@ Those checks are not optional on the first attempt.
 Resolve the disk using the existing local-first legacy-public lookup and
 record it in the removal audit. Newly uploaded evidence is always local.
 Retry only the recorded disk/path; a failure does not authorize deleting a
-different disk copy. If both legacy copies exist, do not claim both were
-removed by cleaning one; record the remaining legacy condition for operators.
-No download fallback or migration is introduced.
+different disk copy. When the other legacy copy remains, the aggregate
+cleanup state and response header are `pending` (D-005). The per-document
+retry also returns `pending`, including when the recorded copy is already
+absent. Emit the remaining-copy diagnostic for operator resolution. A
+recorded-disk outcome of `deleted` or `already_absent` cannot take precedence
+over that pending condition. No download fallback or migration is introduced.
 
 **Controlled retry:** `retryEvidenceCleanup()` returns:
 
@@ -524,9 +581,9 @@ Keep the current Blade/Bootstrap layout; no visual redesign is included.
 - Use `actual_value`, `data_source`, `collection_method`, `collected_at`
   and `notes` inputs. Display immutable indicator/institution/`YYYY-MM`
   period and year; remove their misleading writable controls.
-- Resolve annual target with `PerformanceData::getTarget()`; no
-  `targets.period` filter/order is valid. Missing Target or nullable users
-  must render safely. Preserve A-003's limited calculation compatibility.
+- Resolve the official annual Target with `PerformanceData::getTarget()`.
+  Render a null percentage as a dash on save and GET. Handle nullable users
+  safely. Do not filter or order by `targets.period`.
 - Use `name=intent`, with `save_draft` / `submit` buttons. Default Enter-key
   submission is save draft. Never send `pending` as a stored state.
 - For each old attachment, render escaped UUID/name and a hidden retained
@@ -543,7 +600,8 @@ Keep the current Blade/Bootstrap layout; no visual redesign is included.
 - On 200, show saved validation errors and the status/cleanup warnings.
   Successful submission navigates to the existing show route. A failed
   submit or draft save remains on an editable form. A 403 offers the
-  authorized detail link; 422 shows field errors; 500 does not auto-retry.
+  authorized detail link. A 422 shows field errors. On a 500, render the
+  returned message and do not automatically replay the request.
 
 Phase 2 uses the existing GET routes:
 
@@ -562,7 +620,9 @@ Phase 2 uses the existing GET routes:
 ### 4.7 Concurrent Ordering
 
 The ordering point is the parent's locking read before mutation. Hold the
-lock until commit/rollback and obtain parent before document locks.
+lock until commit/rollback and obtain parent before document locks. AC-E17
+qualifies the update service against a competing writer that uses this same
+contract. Section 6.5 specifies that writer as a test fixture.
 
 - If a review writer commits a locked status first, update waits, re-reads
   that status and refuses without scalar, evidence, audit or byte changes.
@@ -572,9 +632,10 @@ lock until commit/rollback and obtain parent before document locks.
 - Concurrent updates through this service serialize on the same parent.
   There is no deadlock retry that repeats uploads automatically.
 
-All future review/status writers must follow that same parent-lock order.
-The existing model transition methods do not by themselves establish a
-review workflow or full application-wide concurrency qualification.
+Qualification of the real review endpoints requires those writers to adopt
+the same locking and re-read contract in a separate scope. The existing
+`validateRecord()` and `reject()` paths do not have that contract. AC-E17
+leaves application-wide review concurrency unqualified.
 
 MySQL/PostgreSQL support the intended FOR UPDATE ordering; SQLite's grammar
 omits the lock clause. SQLite sequential tests prove regression behavior,
@@ -613,14 +674,21 @@ Seam: `tests/Feature/PerformanceDataWithdrawTest.php`.
 ## 5. Acceptance Criteria and Testable Behaviors
 
 - **AC-E01 / US-001:** own draft scalar save succeeds, retains sentinel
-  files and records an UPDATE audit; returned-record save becomes draft.
+  files and records an UPDATE audit. Assert the existing `data.id`,
+  `data.redirect` and `data.validation_errors` keys. Returned-record save
+  becomes draft.
 - **AC-E02 / US-001:** submitted/validated PUT refuses scalar change,
-  upload, removal and malformed input with 403 before validation. Cover
-  collector, authorized administrator and Super Admin independently.
+  upload and removal with localized 403 after request admission and before
+  file and field validation. Cover collector, authorized administrator and
+  Super Admin independently. Include an invalid field and a file that fails
+  upload validation; check that the same invalid inputs get 422 for an
+  authorized editable record. Run with actual route middleware enabled.
 - **AC-E03 / US-002:** owning collector cannot remove one/all old files;
   same-instansi non-owner cannot edit. Every denied request is atomic.
 - **AC-E04 / US-002:** a draft actor with both authorities removes only E2;
   E1 remains byte-identical, E2 is soft-deleted, and its audit/path survive.
+  Cover a document status that differs from its parent and assert PUT uses
+  the locked parent's status. Keep the standalone evidence DELETE regression.
 - **AC-E05 / US-002:** even an admin/Super Admin cannot combine returned
   record save-to-draft with removal. Pre-edit status governs eligibility.
 - **AC-E06 / US-002:** omission retains all old files, explicit empty means
@@ -634,17 +702,24 @@ Seam: `tests/Feature/PerformanceDataWithdrawTest.php`.
 - **AC-E09 / US-003:** a failure after logical removal/upload but before
   commit, with cleanup callbacks already registered, restores old scalar/
   status/association state, discards those callbacks, leaves old bytes intact,
-  creates no successful audit, and compensates only new uploads.
+  creates no successful audit, and compensates only new uploads. Assert the
+  operational diagnostic contains the requested removal's parent, document,
+  disk and path even when new-upload compensation succeeds.
 - **AC-E10 / US-003:** separately cover cleanup false and exception; database
   edits stay committed, failed paths remain diagnosable, response says
   pending, and another authorized document still cleans successfully.
 - **AC-E11 / US-003:** controlled retry rejects active/unproven/foreign
   evidence and ambient transactions, is idempotent for absent bytes, and
   protects an active path alias. The initial cleanup also protects that alias
-  and rejects unsafe legacy paths.
+  and rejects unsafe legacy paths. With local/public copies, assert the
+  response cleanup header and retry outcome stay `pending` while the other
+  copy remains byte-identical, including after the recorded copy is absent.
 - **AC-E12 / US-004:** an explicit submit with the real validator and a
   schema-valid month/date succeeds; save draft stays draft with that same
-  result. No `pending` or `approved` value is persisted.
+  result. Also submit a draft with null `collected_at`, a valid `created_at`
+  for the reporting period and otherwise valid data. Omit `collected_at`
+  in the request and assert the record becomes `submitted` while the column
+  remains null after reloading. No `pending` or `approved` value is persisted.
 - **AC-E13 / US-004:** true `is_valid` with a nonempty real error list cannot
   submit. False validity also cannot submit. Allowed warnings do not block
   an otherwise true/empty-error result; errors survive a fresh GET load.
@@ -658,9 +733,31 @@ Seam: `tests/Feature/PerformanceDataWithdrawTest.php`.
   names/download links and no mutation controls. Editable GET has canonical
   fields, working intents and schema-valid target lookups.
 - **AC-E17 / SPEC-004:** real-engine barriers prove both lock orderings and
-  stale-read refusal; do not count SQLite-only or sleep-based checks as proof.
-- **AC-E18 / A-002:** nested calls fail before effects. Upload failures and
-  ambiguous commit failures cannot cause deletion of original evidence.
+  stale-read refusal for PUT against the qualified fixture writer in
+  Section 6.5. The test does not qualify the application review endpoints.
+- **AC-E18 / A-002:** nested calls fail before effects. On an upload failure
+  with confirmed rollback, original bytes remain intact and only new paths
+  from the failed attempt are eligible for compensation.
+- **AC-E19 / A-001:** omitted `intent` saves a draft, both with and without
+  legacy `status=pending`. An invalid explicit intent returns 422 after the
+  authorization and status checks with no mutation.
+- **AC-E20 / A-003, D-006:** with a conflicting legacy `target_value`, the
+  save response and fresh authorized GET agree with the official annual
+  Target. For absent and zero official Targets, assert JSON `null`, a dash
+  on both surfaces, and no additional submission precondition.
+- **AC-E21 / D-004:** inject a malformed result after a valid edit with an
+  upload and authorized logical removal. Assert HTTP 500, unchanged original
+  scalars/status/associations/bytes and validation metadata, no successful
+  mutation audit, and compensation of new uploads after confirmed rollback.
+- **AC-E22 / F-001, F-007:** after a real commit with lost confirmation,
+  assert the dedicated HTTP 500 response and no success-only headers.
+  Independently verify persisted associations and audits, unchanged old and new
+  sentinel bytes, and the unknown-commit diagnostic. Assert one edit attempt
+  and no cleanup or compensation. Then commit an unrelated transaction using
+  the same owner connection and runtime transaction manager. Assert the new
+  transaction's database effect and its own callback succeed. The earlier
+  attempt must still produce no cleanup, compensation or replay, and both
+  earlier sentinel files must remain byte-identical.
 
 ## 6. Test Automation Strategy and Pre-Agreed Test Seams
 
@@ -668,13 +765,13 @@ Seam: `tests/Feature/PerformanceDataWithdrawTest.php`.
 
 | Seam | Public boundary | Required criteria |
 | --- | --- | --- |
-| S1 | HTTP JSON/multipart update route | AC-E01..07, AC-E12..15 |
-| S2 | `PerformanceDataUpdateService::update` | AC-E02..05, AC-E09, AC-E15/18 |
+| S1 | HTTP JSON/multipart update route | AC-E01..07, AC-E12..15, AC-E19..22 |
+| S2 | `PerformanceDataUpdateService::update` | AC-E02..05, AC-E09/15/18/21 |
 | S3 | `retryEvidenceCleanup` | AC-E10/11 |
-| S4 | Real outer commit/rollback via update | AC-E08..10, AC-E18 |
-| S5 | GET edit/show render | AC-E14/16 |
-| S6 | Browser form submitter/upload/result | AC-E07, AC-E12/13, AC-E16 |
-| S7 | Two processes/connections on a real engine | AC-E17 |
+| S4 | Real commit, rollback and connection reuse | AC-E08..10, AC-E18/21/22 |
+| S5 | GET edit/show render | AC-E14/16/20 |
+| S6 | Browser form submitter/upload/result | AC-E07, AC-E12/13, AC-E16/20 |
+| S7 | Real-engine PUT and a qualifying fixture writer | AC-E17 |
 
 Suggested test ownership for the eventual plan:
 
@@ -702,6 +799,8 @@ failures and the operational logger for diagnostic assertions. Do not mock
 the delete helper, authorization, query builder, cleanup scheduling or
 transaction manager. A mocked validation result may supplement contract
 edge cases, but cannot replace real-validator submission/error regressions.
+For AC-E22 only, allow test instrumentation at the owner connection's driver
+commit boundary, as specified below. It must execute the real commit.
 
 Pre-commit rollback injection may throw from an AuditLog creating listener
 after requested mutations and callback registration but before commit.
@@ -738,19 +837,50 @@ This separation is necessary because Laravel's testing transaction manager
 can execute callbacks at level 1 while runtime callbacks require level 0.
 Using Storage::fake inside RefreshDatabase is insufficient proof.
 
+**Unknown commit outcome (AC-E22):** In the isolated harness, instrument
+the owner connection's driver `commit()` call for one test. Execute the
+real driver commit, then surface a simulated lost-confirmation exception
+to Laravel before it observes a successful return and runs after-commit
+callbacks. Use the real update route with an actor permitted to remove E2
+and upload E3. An independent connection to the same isolated database
+must observe the committed edit, E2's soft deletion, E3's active association,
+and the corresponding UPDATE and DELETE audits. Assert that both original
+and new sentinel bytes remain intact, no cleanup or compensation ran, and
+the diagnostic records the new candidate path. Then disarm only the one-use
+fault trigger. Keep the same owner connection and runtime transaction manager
+for a second, unrelated transaction. Do not purge, reconnect or reset the
+manager between the two commits. Commit a distinct fixture write with its
+own after-commit callback that records an independent marker. Verify the
+write through the observer connection and assert the new callback ran once.
+Check that neither earlier path received any deletion attempt and both sets
+of sentinel bytes still match. Keep the earlier associations and audits
+intact and confirm the earlier edit was not replayed. Restore instrumentation
+after these checks. AC-E09 provides the distinct confirmed-rollback control.
+Neither `committing` event injection nor a mocked transaction manager
+can supply the committed-state proof. This case qualifies the application
+branch with a real commit and simulated lost confirmation. Production-engine
+qualification remains governed by Section 6.5.
+
 ### 6.4 Fixture and RED Discipline
 
-Create coherent UUID parent/indicator/institution/owner relationships,
-canonical `YYYY-MM` periods and explicit collection dates. Mint only the
+Create coherent UUID parent/indicator/institution/owner relationships and
+canonical `YYYY-MM` periods. Use explicit collection dates except in the
+AC-E12 null-date control. Mint only the
 already-used legacy admin permission in a positive test fixture when needed;
 this is not a production provisioning change. Clear Spatie's permission
 cache between fixtures. Include the no-provisioned-admin-permission denial.
 
-The primary security RED must demonstrate original sentinel-byte loss
-through the real update path. An unrelated 500, missing column, invalid
-fixture or absent method is not valid RED. Keep positive scalar draft and
-separate-authority removal controls so blanket refusal cannot satisfy tests.
-Stop at the approved RED checkpoint before production implementation.
+The baseline (`e67e5a3`) already guards locked PUT requests. Keep AC-E02 and
+its sentinel-byte assertions as regressions. For the first new RED, use
+the authorized draft HTTP PUT contract in AC-E01/14. A scalar save that omits
+optional notes must succeed, preserve the existing notes and reviewer notes,
+and update the supplied value. Assert against freshly loaded persisted data.
+The current handler writes `notes` even when omitted and resets reviewer
+notes. Record the actual failing assertion before proceeding. An unrelated
+500, missing column, invalid fixture or absent method is not valid RED.
+Keep the separate-authority removal controls and qualify cleanup separately
+through the real-commit AC-E08/09/22 seams. Stop at the approved RED checkpoint
+before production implementation.
 
 ### 6.5 Browser and Production-Engine Qualification
 
@@ -762,9 +892,14 @@ HTTP markup assertions alone do not prove submitter/FormData behavior.
 No browser run or runner installation is claimed in this specification.
 
 Concurrency tests use two independent connections/processes against a
-disposable MySQL or PostgreSQL database. Coordinate with an explicit barrier
-after acquiring the parent lock; avoid guessed sleeps. Run both orderings
-and a stale-instance call, verifying final status, audit and retained bytes.
+disposable MySQL or PostgreSQL database. One participant exercises real PUT.
+The other is a test-only database writer that owns a transaction, locks the
+same parent and uses freshly read parent/evidence state to stage the
+qualifying status write. It neither calls a review endpoint nor adds a
+production writer. Use explicit barriers, exercise both lock orderings and
+a stale-instance call, and verify final status, audit and retained bytes.
+Evidence from this harness applies to the update service and the qualifying
+writer protocol. Existing review endpoints need their own qualification.
 Qualify every engine claimed as supported for deployment. Missing required
 engine evidence is unverified, never a skip or an inferred pass.
 
@@ -775,17 +910,20 @@ Expected implementation boundaries, subject to the later approved plan:
 | Boundary | Purpose |
 | --- | --- |
 | `app/Services/PerformanceDataUpdateService.php` | Update/cleanup protocol |
-| `DataCollectionController` update/edit/show | Thin transport and read model |
-| `PerformanceDataPolicy` / `EvidenceDocumentPolicy` | Reflect parent authority |
+| `DataCollectionController` update/edit/show | HTTP transport and views |
+| PUT authorization and `PerformanceDataPolicy` | Parent/removal authority |
+| PUT upload validation | Order after authorization, preserve upload limits |
 | `DataValidationService` | Optional update-only rule forwarding |
 | Data-collection edit/show Blade | Supported bindings and transport |
 | New tests/support/concurrency paths in Section 6 | Public seam regressions |
 | `docs/ARCHITECTURE.md` | Update when new seams are implemented |
 
-No route or schema change is authorized, with one recorded exception: Section 4.8 adds
-`POST /sakip/data-collection/{performanceData}/withdraw` (`sakip.data-collection.withdraw`)
-per the RISK-001 product-owner decision. No other route, migration, status value or
-permission may be added, and no whole-controller replacement is authorized.
+Section 4.8 records the sole route exception authorized by RISK-001:
+`POST /sakip/data-collection/{performanceData}/withdraw`, named
+`sakip.data-collection.withdraw`. Preserve existing route paths, methods
+and names. PUT alone changes its upload-validation order as specified in
+Section 4.1. Add no migration, status value or permission. Do not replace
+the whole controller.
 Preserve unrelated working-tree changes and historical reports.
 
 The commands below are future verification commands, not runs performed
@@ -891,10 +1029,13 @@ This is static evidence; no application tests ran in this phase.
 
 ### 9.3 Handoff
 
-The next gate is `/tdd-clarify` on this draft, prioritizing A-001..003,
-cleanup-retry evidence, the non-transaction-wrapped harness and browser/engine
-verification boundaries. `/tdd-analyze` may then assess blast radius and
-mocking traps before `/tdd-plan-tasks` creates the vertical-slice plan.
+This revision applies the three clarification iterations and addresses the
+[pre-planning consistency audit](../docs/audit/consistency-audit-evidence-integrity-locking-2026-12-07.md).
+Recheck the scoped PUT authority, upload validation order, baseline RED and
+AC-E17 fixture boundary before approving implementation planning. Retain
+AC-E22 callback isolation and the browser and engine verification gates.
+`/tdd-analyze` may then assess impact and test coupling before
+`/tdd-plan-tasks` creates the vertical-slice plan.
 
 Do not start implementation from this draft. No readiness score here
 substitutes for the next independent quality gate, no production inventory

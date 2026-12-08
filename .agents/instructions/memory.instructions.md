@@ -18,6 +18,7 @@ description: "Project memory file for tracking progress, active artifacts, and c
 - Per-session artifact status lives in the **Active Artifacts** list of the latest checkpoint below; this section is only the top-level index.
 
 ## 3. Session Progress Log
+- **Session 2026-12-03 (ego-browser QA and remediation plan):** ran a full 10-batch ego-browser workflow audit against an isolated SQLite clone at HEAD `442074b` (zero JS/CSP errors, 12 findings triaged into 10 full defects, 1 partial/by-design split in Reports, and 1 half-closed item in Admin Settings), verified PHPUnit baseline (**425 passed, 2780 assertions, 29.74s**), and wrote `plan/plan-resolve-ego-browser-workflow-defects-v1.0.md` (5 vertical phases, 13 tracer-bullet tickets, DEC-001 through DEC-004) with zero production edits.
 - **Session 2026-10-25 (security closeout retro):** `docs/retro/retro-security-closeout-2026-10-25.md` — telemetry (316 tests / 21.3–21.7 s, new SLA met), cycle lessons promoted to KB as P-06/P-07/P-08 (mechanical drift-guard out-hunted the reviewer 19 vs 10 literals; `whereYear` on text periods is driver-ambiguous in sqlite; scope lifts must be consistent across the whole call graph), carried actions A-101b/A-102b/A-103/A-104.
 - **Session 2026-10-25 (A-102 + A-101 closeout):** executed `plan-refactor-security-remediation-v1.1.md` — drift-guard unit test (`ReservedPermissionVocabularyTest`) mechanically scans app/+routes/ authority literals against the reserved union (first run: 19 missing, incl. `isSuperAdmin` and the generic `create`/`update`/`viewAny`/`assignRoles`/`assignPermissions`/`manageProtectedAccount` ability names whose mint is a UNIVERSAL policy bypass via the Spatie name-match Gate::before — all reserved now); `calculateAveragePerformance`/`getPendingActions` lift InstansiScope consistently (R2-STD-02, RED 80.0 vs 60.0); `byInstansi` explicit-403 pinned mutation-verified (R2-STD-04); review records committed (plan v1.0/v1.1, docs/review slice records + render evidence, AdminReservedRoleTest 22 green now in suite, scoped tearDown); `scopeForInstansi` docstring corrected; ceiling idioms unified to name-based checks. Commit `549f8ca`. **A-101 DECIDED (delegated):** full-suite runtime SLA recalibrated < 25 s target / < 30 s hard floor (`CONSTRAINTS.md` §1 + decided-baseline block); **A-101b open** (RateLimitingTest seam optimization, ≈7 s recoverable). Suite at close: **316 passed / 0 failed**. Remaining open: A-103 (tenantless Executive inventory pre-deploy), A-104 (v1.0 REQ-006/REQ-007 backlog).
 - **Session 2026-10-25 (security remediation reviews + refactor closeout):** two two-axis review rounds over commits `13625c9..97d1f41`. Round 1: 15 findings (1 CRITICAL mint-path STD-01, 8 REQUIRED) → `plan-refactor-security-remediation-v1.0.md` executed in 3 phases (`9894947` v1.0 baseline landing, `b4e16db` reserved policy-vocabulary + store ceiling, `6ded457` AJAX cascade scoping + dashboard branch seeding/reachability + tenantless-Executive removal + foreign-indicator rejection, `97d1f41` hygiene: guard_name force, CellSanitizer tab/CR, TenantRule::ownInstansi, scopeForInstansi int→?string UUID fix, compose version drop, plan metadata honesty). Round 2: 0 CRITICAL, 4 REQUIRED (drift-guard for reserved set, system-wide helper scope consistency, review-record commits, render-diff evidence) → `plan-refactor-security-remediation-v1.1.md` **planned, not executed** (handoff to /tdd-write-code). Retrospective at `docs/retro/retro-security-remediation-2026-10-25.md`: **full-suite SLA BREACHED** (313 tests, 21.7–23.4 s vs <15 s/<20 s; volume effect, per-test cost held) → action A-101 product-owner decision; CONSTRAINTS.md carries the breach warning. Suite at close: **313 passed / 0 failed**.
@@ -720,5 +721,194 @@ remain open; Slice 3 and commits require the next checkpoint. -->
 and cumulative changed production files have 100% line coverage; runtime target
 and Composer advisory remain open; Slice 4 and commits await the next
 checkpoint. -->
+
+---
+
+## 📝 Session Checkpoint: 2026-12-03
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Planning complete (ready for `/tdd-clarify`, `/tdd-analyze`, or `/tdd-write-code` Phase 1)
+- **Active Artifacts:**
+  - `plan/plan-resolve-ego-browser-workflow-defects-v1.0.md` - Status: Planned (5 phases, 13 tickets, HEAD `442074b`, baseline 425 passed / 2780 assertions in 29.74s)
+- **Achieved Milestones:**
+  - Completed an isolated 10-batch ego-browser workflow QA audit against a cloned SQLite database (zero JS runtime errors and zero CSP violations).
+  - Verified root causes in code for all 12 QA items (10 confirmed defects, 1 partial/by-design split in Reports, 1 half-closed item in Admin Settings).
+  - Confirmed current PHPUnit baseline (`425 passed, 2780 assertions, 29.74s`) with zero production or real-database edits.
+  - Authored formal vertical-slice TDD plan `plan/plan-resolve-ego-browser-workflow-defects-v1.0.md` with `DEC-001` through `DEC-004`.
+- **Dead-Ends (Do NOT Repeat):**
+  - **Attempted:** isolating an alternate SQLite file with `php artisan serve`.
+    - **Reason:** `ServeCommand::$passthroughVariables` strips `DB_DATABASE` and `APP_URL`, silently hitting the main `database/database.sqlite`.
+    - **Correct Solution:** run `php -S 127.0.0.1:<port> .../Illuminate/Foundation/resources/server.php` directly from `public/` with explicit env vars.
+  - **Attempted:** verifying seeded users via `User::updateOrCreate`.
+    - **Reason:** `email_verified_at` is not `$fillable` on `User` and gets dropped silently.
+    - **Correct Solution:** use `forceFill(['email_verified_at' => now()])->save()` on test fixtures.
+  - **Attempted:** awaiting form POST redirects in ego-browser using `page.waitForEvent('load')`.
+    - **Reason:** ego-browser `page.waitForEvent()` only supports `popup` and `download`.
+    - **Correct Solution:** stamp a window flag before click and await `!window.__egoOldPage && document.readyState === "complete"` via `page.waitForFunction()`.
+  - **Contract guard:** preserve pinned JSON/404 contracts in `tests/Feature/PerformanceDataWritePathTest.php` (`200 JSON` on plain `post()/put()`) and `tests/Feature/ReportDownloadTest.php` (`404 JSON` on null `file_path`).
+- **Updated Files:**
+  - `plan/plan-resolve-ego-browser-workflow-defects-v1.0.md` - new formal 5-phase TDD remediation plan.
+  - `.agents/instructions/memory.instructions.md` - Session Progress Log updated and 2026-12-03 checkpoint appended.
+- **Decisions Made:**
+  - **DEC-001:** keep `DataCollectionController::store()/update()` JSON contract intact and wire nonced `fetch()` submit handlers in `create.blade.php`/`edit.blade.php`.
+  - **DEC-002:** align `AssessmentController` and assessment views onto existing `assessments` and `assessment_criteria` columns while keeping author columns guarded and assigned explicitly.
+  - **DEC-003:** preserve `ReportController::download()` 404 JSON for missing files and link null-file report rows in `reports/index.blade.php` to `sakip.reports.export`.
+  - **DEC-004:** restrict `InstansiPolicy::viewAny()` to `Executive`, `Government Official`, and `Assessor` (plus `Super Admin` via `Gate::before`) to match the sidebar guard, pending user confirmation on `Data Collector`.
+- **Next Action / Pending:**
+  - Confirm `DEC-004` behavior for `Data Collector` on `GET /sakip/instansi`.
+  - Run `/tdd-clarify`, `/tdd-analyze`, or `/tdd-write-code` Phase 1 (Tickets 001 to 004) on branch `fix/ego-browser-workflow-defects`.
+  - Optional: approve running `ego-browser upgrade` (update available beyond 0.6.4.23).
+
+<!-- checkpoint-tail: Full 10-batch ego-browser QA and 5-phase TDD remediation plan completed at plan/plan-resolve-ego-browser-workflow-defects-v1.0.md (425 tests baseline); ready for DEC-004 sign-off and next SDLC phase. -->
+
+---
+
+## 📝 Session Checkpoint: 2026-12-05 — Ego-Browser Audit Findings Remediation Executed
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Code phase complete for the audit-findings plan; next is `/tdd-code-review` (new session)
+- **Active Artifacts:**
+  - `plan/plan-fix-ego-browser-audit-findings-v1.0.md` - Status: ✅ Executed (T1-T12), untracked by git
+  - `spec/spec-evidence-integrity-locking.md` - Status: untracked; upstream ref for F-02 (§4.2, §4.6)
+  - `docs/ARCHITECTURE.md` - Status: ✅ committed (`80a7f62`), remediation seams and `app/Support` mapped
+- **Achieved Milestones:**
+  - All 11 ego-browser findings (F-01..F-11) fixed on `main`, HEAD `80bcd3f`: `2919c06` auth, `3cdedbc` status lock, `9ccd90f` backup allowlist, `6acff7f` sidebar layout, `b556e28` sidebar gates, `b921bf1` password form, `b8309be` report download, `951b79c` report year, `4b1ed1e` labels, `bf46b3a` filter contract, `de55947` evidence entry point, `80a7f62` architecture map, `1075cf0` docblocks, `80bcd3f` test isolation.
+  - Suite `565 passed / 3849 assertions` in ~36 s; Pint clean on 322 files; changed-line coverage 98.1 % (158/161), whole `app/` 38.66 %.
+  - Browser re-test on an isolated SQLite clone (port 8001): all 11 findings pass; per-role sidebar inventory verified for Super Admin, Data Collector, Collector, Auditor, Assessor, Executive, Government Official.
+- **Dead-Ends (Do NOT Repeat):**
+  - **Attempted:** `php artisan test --coverage`. **Reason:** crashes at 128 MB inside php-code-coverage `Report/PHP.php`; `-d memory_limit` does not reach the child process. **Correct Solution:** `php -d memory_limit=1024M vendor/bin/phpunit --coverage-text=<file> --coverage-clover=<file>`, then map changed lines from the Clover XML.
+  - **Attempted:** `Report::factory()` / `EvidenceDocument::factory()`. **Reason:** both write a `metadata` column the schema lacks (test and dev). **Correct Solution:** `Report::forceCreate([...])` / `EvidenceDocument::create([...])` with explicit attributes.
+  - **Attempted:** `Target::factory()->create()` twice. **Reason:** it reuses a random existing indicator and violates UNIQUE(indicator, year). **Correct Solution:** pass a fresh `performance_indicator_id`.
+  - **Attempted:** relying on seeded permissions in a test class that follows a `$seed = false` class in one PHPUnit process. **Reason:** `RefreshDatabase` migrates and seeds once per process. **Correct Solution:** call `$this->seed(RolesAndPermissionsSeeder::class)` in `setUp()` when the test needs seeded permissions.
+  - **Attempted:** committing split Blade `@if ... @endif` hunks per ticket. **Reason:** PR-Agent misread the wrapper as closing the validation block. **Correct Solution:** one-line condition (`@if($data->isEditable() && Auth::user()->can('update', $data))`) and contiguous hunks.
+- **Decisions Made:**
+  - **DEC-005:** the performance-data status lock lives outside Gate (`PerformanceData::isEditable()`, controller guard, Blade condition) because the `Gate::before` Super Admin bypass skips policies.
+  - **DEC-006:** `App\Support\SakipAuthority` translates reserved `sakip.*` names onto seeded role families instead of minting dotted permission rows.
+  - **DEC-007:** "Manajemen Kinerja" sidebar links are gated per `@can('viewAny', Model::class)`; the master-data block keeps its pre-existing role check.
+  - **DEC-008:** a report with a stored `file_path` links to `download` ("Unduh"); without one it offers an explicit "Buat Berkas" on the export route.
+- **Next Action / Pending:**
+  - **RISK-001 decided (DEC-009, user 2026-12-05):** the owner (`created_by` or `submitted_by`) may withdraw a `submitted` record back to `draft` via `POST /sakip/data-collection/{id}/withdraw`; owner and status rule run outside Gate, the transition is a compare-and-set on `status = submitted`, one `AuditLog` row `WITHDRAW`. Delivered in `920b930` (spec §4.8, `tests/Feature/PerformanceDataWithdrawTest.php`, suite now 577 passed / 3890 assertions, browser-verified on a scratch clone).
+  - Run `/tdd-code-review` in a new session with the spec and the plan attached.
+  - Out of scope, not changed: `TargetPolicy` checks an `instansi_id` the `targets` table lacks; `AuditLogPolicy::export/viewStatistics/viewCompliance` still use throwing `hasPermissionTo()`; Super Admin still sees "Hapus" on submitted records; report list shows the current year only, stat cards read 0, a duplicate `2026-01-01` period option, "ACHIEVEMENT" header untranslated; role-less users see an empty "Manajemen Kinerja" header; `/sakip/program` answers 200 for Collector while hidden; dev DB holds roles `ZZ` and `ZZZ-new`.
+  - Left uncommitted on purpose (pre-existing work): `CONTEXT.md`, `docs/prd/prd-evidence-integrity-locking.md`, `tests/Feature/MasterDataInstitutionIsolationTest.php`, untracked `spec/`, `docs/audit/`, `docs/review/`, `plan/`, `postman/`. Nothing pushed.
+
+<!-- checkpoint-tail: the 11 ego-browser audit findings are fixed and RISK-001 is decided (owner withdraw, 920b930); main HEAD 920b930 with 577 tests green; next session runs /tdd-code-review with the spec and the plan attached. -->
+
+---
+
+## Session Checkpoint: 2026-12-07 — Evidence Integrity Locking v1.1
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Specification clarification, iteration 3.
+- **Active Artifacts:**
+  - `docs/prd/prd-evidence-integrity-locking.md` — clarified PRD, 90/100.
+  - `spec/spec-evidence-integrity-locking.md` — draft v1.1, pending approval.
+  - `docs/audit/clarification-report-spec-evidence-integrity-locking-2026-10-28.md`
+    and `docs/audit/clarification-report-spec-evidence-integrity-locking-2026-12-07.md`
+    — decisions from iterations 1 and 2.
+- **Achieved Milestones:** QA Phase 5 was accepted and pushed in `e67e5a3`.
+  Draft v1.1 and the iteration 2 report passed Markdown lint. The author's
+  92/100 estimate was provisional. Runtime qualification has not run.
+- **Decisions Made:**
+  - Preserve collector removal restrictions and the lock on ordinary edits.
+    Missing `intent` saves a draft. The service owns the outer transaction.
+  - Only the official annual Target determines achievement. A missing or
+    zero Target yields null and renders as a dash on save and GET.
+  - Malformed validator results abort the edit. A remaining legacy copy
+    keeps cleanup pending. Confirmed rollback logs the requested removal
+    path even if compensation for the new upload succeeds.
+  - AC-E22 uses a real commit with simulated lost confirmation at the driver
+    boundary and a separate database observer. Keep original and new bytes,
+    avoid automatic replay, and return the agreed Indonesian HTTP 500 message.
+- **Dead End to Avoid:** An exception before the driver commits can exercise
+  rollback, but cannot prove preservation after a commit with lost confirmation.
+- **Next Action / Pending:** Iteration 3 identified a possible deferred cleanup
+  callback after an ambiguous commit when the runtime transaction manager is
+  reused. Define and verify the outcome across a later unrelated commit before
+  closing AC-E22. OPS-001 and production-engine/browser verification remain open.
+
+<!-- checkpoint-tail: Draft v1.1 records both owner-decision rounds; independent clarification must resolve the pending callback on connection reuse before planning. -->
+
+---
+
+## Session Checkpoint: 2026-12-07 — Evidence Integrity Locking v1.2
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Specification clarification, iteration 4.
+- **Active Artifacts:**
+  - `spec/spec-evidence-integrity-locking.md` — draft v1.2, pending owner
+    decision at the clarification gate.
+  - `docs/audit/clarification-report-spec-evidence-integrity-locking-2026-12-07-iteration-3.md`
+    — F-007 and its specification remediation.
+- **Achieved Milestones:** Iteration 4 assessed readiness at 93/100
+  (38 completeness, 27 testability, 28 alignment). The revised AC-E22
+  addresses F-007 at the specification level. Runtime verification is pending.
+- **Decisions Made:** Each edit attempt owns its cleanup guard. An unknown
+  commit outcome invalidates that guard before returning HTTP 500. A later
+  unrelated commit cannot restore the earlier attempt's cleanup authority.
+  The existing controlled retry still requires authorization and its own
+  committed-removal proof.
+- **Dead End to Avoid:** Resetting or replacing the owner connection or
+  runtime transaction manager between the two commits defeats the AC-E22
+  reuse check. Confirm the second transaction's write and callback succeed
+  while original and newly uploaded evidence from the first remain intact.
+- **Next Action / Pending:** Await PROCEED or REFINE. For planning, preserve
+  the confirmed-rollback control (AC-E09), ordinary committed cleanup
+  control (AC-E08) and callback reuse case (AC-E22). OPS-001, browser and
+  production-engine qualification remain open.
+
+<!-- checkpoint-tail: v1.2 closes the F-007 specification gap and scores 93/100 at clarification; await owner decision before impact analysis and planning. -->
+
+---
+
+## Session Checkpoint: 2026-12-07 — Evidence Integrity Locking v1.3
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Pre-planning audit remediation.
+- **Active Artifacts:** `spec/spec-evidence-integrity-locking.md` (draft v1.3)
+  and `docs/audit/consistency-audit-evidence-integrity-locking-2026-12-07.md`.
+- **Achieved Milestones:** User chose PROCEED to impact analysis. The audit
+  found three blockers in v1.2 and capped readiness at 79/100. Specification
+  remediation projects 93/100, subject to independent review.
+- **Decisions Made:** Scope parent-based removal authority to PUT and
+  preserve standalone DELETE. Use the actual evidence schema. Run PUT file
+  and field validation after the authorization and status gate, preserving
+  request admission controls and the current response keys and upload limits.
+- **Dead End to Avoid:** Locked PUT is already refused at baseline `e67e5a3`.
+  Keep it as a regression and choose the unmet authorized draft contract for
+  RED. The AC-E17 fixture writer tests the PUT ordering guarantee with a
+  qualifying peer and does not establish real review endpoint behavior.
+- **Next Action / Pending:** Recheck the audit fixes, then plan against the
+  accepted spec. Keep F-007 connection reuse, real commit/rollback, browser,
+  engine qualification and OPS-001 in their documented scopes.
+
+<!-- checkpoint-tail: v1.3 reconciles PUT authority, validation order, baseline RED and the AC-E17 fixture boundary; recheck before planning. -->
+
+---
+
+## Session Checkpoint: 2026-12-07 — Evidence Integrity Locking Plan
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Pre-execution traceability audit.
+- **Active Artifacts:** `docs/prd/prd-evidence-integrity-locking.md`,
+  `spec/spec-evidence-integrity-locking.md` (draft v1.3), and
+  `plan/plan-evidence-integrity-locking.md` (v1.0).
+- **Achieved Milestones:** Plan v1.0 maps all 22 acceptance criteria to ten
+  tickets. The account-authenticated HTTP PUT for an authorized draft is the
+  initial RED boundary. Expected failure is loss of omitted notes or reviewer
+  notes after a successful save. This failure has not been run.
+- **Decisions Made:** Phase 1 delivers the complete editable PUT flow.
+  Phase 2 delivers locked read-only presentation. Keep null collection dates
+  and their validation-only fallback, and preserve standalone DELETE behavior.
+- **Dead End to Avoid:** The normal project test base uses `RefreshDatabase`.
+  The update service rejects that ambient transaction. Introduce the isolated
+  level-zero harness before exercising any service-backed HTTP update.
+- **Next Action / Pending:** Audit readiness is capped at 79/100. Reorder
+  the harness before the service cutover and assign HTTP response serialization
+  to the ticket providing its behavior. Make per-ticket acceptance variants
+  explicit before approving execution. Stop at the first demonstrated RED
+  for owner approval. Browser and engine evidence remain pending.
+
+<!-- checkpoint-tail: plan v1.0 has ten tickets; fix the harness order and response ownership before authorizing the first draft-save RED. -->
 
 ---
