@@ -40,7 +40,7 @@ class EvidenceDocumentService
     /**
      * Handle evidence file uploads
      */
-    public function storePerformanceUploads(array $files, PerformanceData $performanceData): void
+    public function storePerformanceUploads(array $files, PerformanceData $performanceData, ?array &$createdPaths = null): void
     {
         foreach ($files as $file) {
             if ($file->isValid()) {
@@ -48,12 +48,19 @@ class EvidenceDocumentService
                 // This prevents attackers from enumerating uploaded files
                 $filename =
                     Str::uuid().'.'.$file->getClientOriginalExtension();
+                $candidate = 'evidence_documents/'.$filename;
+                if ($createdPaths !== null) {
+                    $createdPaths[] = $candidate;
+                }
                 // Store on private disk so files are not web-accessible without auth
                 $path = $file->storeAs(
                     'evidence_documents',
                     $filename,
                     'local',
                 );
+                if ($path === false) {
+                    throw new \RuntimeException('Evidence upload failed.');
+                }
 
                 $document = new EvidenceDocument([
                     'performance_data_id' => $performanceData->id,
