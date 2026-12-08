@@ -1,0 +1,376 @@
+{
+  "fixture": {
+    "record_id": "01a253ae-0a9d-71c2-b59b-fd542766d956",
+    "editPath": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+    "showPath": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956"
+  },
+  "form": {
+    "action": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+    "method": "post",
+    "enctype": "multipart/form-data",
+    "controls": [
+      "input[hidden][_token]=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+      "input[hidden][_method]=PUT",
+      "input[hidden][existing_files_present]=1",
+      "input[number][actual_value]=150.00",
+      "input[text][data_source]=Manual Entry",
+      "select[select-one][collection_method]=",
+      "input[date][collected_at]=",
+      "textarea[textarea][notes]=",
+      "input[hidden][existing_files[]]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+      "input[hidden][existing_files[]]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+      "input[file][evidence_files[]]",
+      "button[submit][intent]=save_draft",
+      "button[submit][intent]=submit"
+    ],
+    "submitButtons": [
+      "intent=save_draft :: Simpan Draft",
+      "intent=submit :: Kirim Validasi"
+    ],
+    "formDataWithoutButton": [
+      "_token=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+      "_method=PUT",
+      "existing_files_present=1",
+      "actual_value=150.00",
+      "data_source=Manual Entry",
+      "collection_method=",
+      "collected_at=",
+      "notes=",
+      "existing_files[]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+      "existing_files[]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+      "evidence_files[]=<File>"
+    ],
+    "nonceScript": true,
+    "achievementOnEdit": "150.0%"
+  },
+  "actions": [
+    {
+      "trigger": "button[0] intent=save_draft :: Simpan Draft",
+      "requests": [
+        {
+          "kind": "fetch",
+          "url": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+          "requestHeaders": {
+            "accept": "application/json",
+            "x-requested-with": "XMLHttpRequest"
+          },
+          "entries": [
+            "_token=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+            "_method=PUT",
+            "existing_files_present=1",
+            "actual_value=150.00",
+            "data_source=Manual Entry",
+            "collection_method=",
+            "collected_at=",
+            "notes=",
+            "existing_files[]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+            "existing_files[]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+            "evidence_files[]=<File >",
+            "intent=save_draft"
+          ],
+          "status": 200,
+          "responseHeaders": {
+            "cache-control": "no-cache, private",
+            "connection": "close",
+            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-noxNj7gVo8urAmEemcp7yg==' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.bunny.net https://api.fontshare.com https://cdn.datatables.net https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.bunny.net https://cdn.fontshare.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: https: blob:; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; media-src 'self'; manifest-src 'self'; worker-src 'self' blob:; report-uri /api/csp-reports",
+            "content-type": "application/json",
+            "date": "Tue, 08 Dec 2026 04:17:53 GMT",
+            "host": "127.0.0.1:8199",
+            "permissions-policy": "geolocation=(), microphone=(), camera=(), payment=()",
+            "referrer-policy": "strict-origin-when-cross-origin",
+            "x-content-type-options": "nosniff",
+            "x-evidence-cleanup": "none",
+            "x-frame-options": "SAMEORIGIN",
+            "x-performance-data-status": "draft",
+            "x-powered-by": "PHP/8.3.37",
+            "x-ratelimit-limit": "10",
+            "x-ratelimit-remaining": "9",
+            "x-xss-protection": "1; mode=block"
+          },
+          "body": "{\"success\":true,\"message\":\"Data kinerja berhasil diperbarui.\",\"data\":{\"id\":\"01a253ae-0a9d-71c2-b59b-fd542766d956\",\"redirect\":\"http:\\/\\/127.0.0.1:8199\\/sakip\\/data-collection\\/01a253ae-0a9d-71c2-b59b-fd542766d956\",\"performance_percentage\":150,\"validation_errors\":[\"Nilai pengukuran melebihi batas maksimum 100.\"]}}"
+        }
+      ],
+      "outcome": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alert": "Draf berhasil disimpan.\nNilai pengukuran melebihi batas maksimum 100.",
+        "stateLines": [
+          "Draf berhasil disimpan.",
+          "Hasil validasi tersimpan dari penyimpanan terakhir",
+          "Simpan Draft",
+          "Kirim Validasi"
+        ]
+      }
+    },
+    {
+      "trigger": "button[1] intent=submit :: Kirim Validasi",
+      "requests": [
+        {
+          "kind": "fetch",
+          "url": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+          "requestHeaders": {
+            "accept": "application/json",
+            "x-requested-with": "XMLHttpRequest"
+          },
+          "entries": [
+            "_token=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+            "_method=PUT",
+            "existing_files_present=1",
+            "actual_value=150.00",
+            "data_source=Manual Entry",
+            "collection_method=",
+            "collected_at=",
+            "notes=",
+            "existing_files[]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+            "existing_files[]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+            "evidence_files[]=<File >",
+            "intent=submit"
+          ],
+          "status": 200,
+          "responseHeaders": {
+            "cache-control": "no-cache, private",
+            "connection": "close",
+            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-s/saeiGPfnDV2ILJsmuikQ==' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.bunny.net https://api.fontshare.com https://cdn.datatables.net https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.bunny.net https://cdn.fontshare.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: https: blob:; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; media-src 'self'; manifest-src 'self'; worker-src 'self' blob:; report-uri /api/csp-reports",
+            "content-type": "application/json",
+            "date": "Tue, 08 Dec 2026 04:17:54 GMT",
+            "host": "127.0.0.1:8199",
+            "permissions-policy": "geolocation=(), microphone=(), camera=(), payment=()",
+            "referrer-policy": "strict-origin-when-cross-origin",
+            "x-content-type-options": "nosniff",
+            "x-evidence-cleanup": "none",
+            "x-frame-options": "SAMEORIGIN",
+            "x-performance-data-status": "draft",
+            "x-powered-by": "PHP/8.3.37",
+            "x-ratelimit-limit": "10",
+            "x-ratelimit-remaining": "8",
+            "x-xss-protection": "1; mode=block"
+          },
+          "body": "{\"success\":true,\"message\":\"Data kinerja berhasil diperbarui.\",\"data\":{\"id\":\"01a253ae-0a9d-71c2-b59b-fd542766d956\",\"redirect\":\"http:\\/\\/127.0.0.1:8199\\/sakip\\/data-collection\\/01a253ae-0a9d-71c2-b59b-fd542766d956\",\"performance_percentage\":150,\"validation_errors\":[\"Nilai pengukuran melebihi batas maksimum 100.\"]}}"
+        }
+      ],
+      "outcome": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alert": "Perubahan disimpan sebagai draf. Pengiriman validasi menunggu hasil validasi yang bersih.\nNilai pengukuran melebihi batas maksimum 100.",
+        "stateLines": [
+          "Perubahan disimpan sebagai draf. Pengiriman validasi menunggu hasil validasi yang bersih.",
+          "Hasil validasi tersimpan dari penyimpanan terakhir",
+          "Simpan Draft",
+          "Kirim Validasi"
+        ]
+      }
+    },
+    {
+      "trigger": "Enter key in #actual_value",
+      "requests": [
+        {
+          "kind": "fetch",
+          "url": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+          "requestHeaders": {
+            "accept": "application/json",
+            "x-requested-with": "XMLHttpRequest"
+          },
+          "entries": [
+            "_token=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+            "_method=PUT",
+            "existing_files_present=1",
+            "actual_value=150.00",
+            "data_source=Manual Entry",
+            "collection_method=",
+            "collected_at=",
+            "notes=",
+            "existing_files[]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+            "existing_files[]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+            "evidence_files[]=<File >",
+            "intent=save_draft"
+          ],
+          "status": 200,
+          "responseHeaders": {
+            "cache-control": "no-cache, private",
+            "connection": "close",
+            "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'nonce-qPXGgQH+uO79uG9gGqwMFA==' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.bunny.net https://api.fontshare.com https://cdn.datatables.net https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.bunny.net https://cdn.fontshare.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: https: blob:; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; media-src 'self'; manifest-src 'self'; worker-src 'self' blob:; report-uri /api/csp-reports",
+            "content-type": "application/json",
+            "date": "Tue, 08 Dec 2026 04:17:55 GMT",
+            "host": "127.0.0.1:8199",
+            "permissions-policy": "geolocation=(), microphone=(), camera=(), payment=()",
+            "referrer-policy": "strict-origin-when-cross-origin",
+            "x-content-type-options": "nosniff",
+            "x-evidence-cleanup": "none",
+            "x-frame-options": "SAMEORIGIN",
+            "x-performance-data-status": "draft",
+            "x-powered-by": "PHP/8.3.37",
+            "x-ratelimit-limit": "10",
+            "x-ratelimit-remaining": "7",
+            "x-xss-protection": "1; mode=block"
+          },
+          "body": "{\"success\":true,\"message\":\"Data kinerja berhasil diperbarui.\",\"data\":{\"id\":\"01a253ae-0a9d-71c2-b59b-fd542766d956\",\"redirect\":\"http:\\/\\/127.0.0.1:8199\\/sakip\\/data-collection\\/01a253ae-0a9d-71c2-b59b-fd542766d956\",\"performance_percentage\":150,\"validation_errors\":[\"Nilai pengukuran melebihi batas maksimum 100.\"]}}"
+        }
+      ],
+      "outcome": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alert": "Draf berhasil disimpan.\nNilai pengukuran melebihi batas maksimum 100.",
+        "stateLines": [
+          "Draf berhasil disimpan.",
+          "Hasil validasi tersimpan dari penyimpanan terakhir",
+          "Simpan Draft",
+          "Kirim Validasi"
+        ]
+      }
+    }
+  ],
+  "upload": {
+    "entries": [
+      "_token=1q6xbjaYPj6AyWwaXcfmjl50XPOgNieEUgrdIUkm",
+      "_method=PUT",
+      "existing_files_present=1",
+      "actual_value=150.00",
+      "data_source=Manual Entry",
+      "collection_method=",
+      "collected_at=",
+      "notes=",
+      "existing_files[]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+      "existing_files[]=01a253ae-0aa0-748f-8397-1ce83fa03c41",
+      "evidence_files[]=<File bukti-008.pdf>",
+      "intent=save_draft"
+    ],
+    "status": 200,
+    "responseStatus": "draft",
+    "cleanup": "none",
+    "outcome": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alert": "Draf berhasil disimpan.\nNilai pengukuran melebihi batas maksimum 100.",
+      "stateLines": [
+        "Draf berhasil disimpan.",
+        "Hasil validasi tersimpan dari penyimpanan terakhir",
+        "Simpan Draft",
+        "Kirim Validasi"
+      ]
+    }
+  },
+  "states": {
+    "pendingCleanup": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alertClass": "alert alert-success mb-3",
+      "alert": "Draf berhasil disimpan.\nNilai pengukuran melebihi batas maksimum 100.\nPenghapusan berkas bukti belum selesai dan akan dicoba ulang secara terkendali.",
+      "linkHref": null,
+      "buttonsEnabled": true
+    },
+    "rejected422": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alertClass": "alert alert-danger mb-3",
+      "alert": "Permintaan tidak valid.\nNilai pengukuran wajib diisi.",
+      "linkHref": null,
+      "buttonsEnabled": true
+    },
+    "forbidden403": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alertClass": "alert alert-warning mb-3",
+      "alert": "This action is unauthorized.\nLihat detail data",
+      "linkHref": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+      "buttonsEnabled": true
+    },
+    "failed500": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alertClass": "alert alert-danger mb-3",
+      "alert": "Hasil penyimpanan tidak diketahui.",
+      "linkHref": null,
+      "buttonsEnabled": true
+    },
+    "expired419": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alertClass": "alert alert-danger mb-3",
+      "alert": "Terjadi kesalahan saat memperbarui data kinerja.",
+      "linkHref": null,
+      "buttonsEnabled": true
+    },
+    "submitted": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956?stub=submitted",
+      "alertClass": null,
+      "alert": null,
+      "linkHref": null,
+      "buttonsEnabled": true
+    }
+  },
+  "contract": {
+    "intentButtons": [
+      "intent=save_draft :: Simpan Draft",
+      "intent=submit :: Kirim Validasi"
+    ],
+    "legacyStatusButtons": [],
+    "multipartMarkerPresent": true,
+    "retainedListControls": [
+      "input[hidden][existing_files[]]=01a253ae-0a9f-7378-96ef-ea723a4f57c6",
+      "input[hidden][existing_files[]]=01a253ae-0aa0-748f-8397-1ce83fa03c41"
+    ],
+    "obsoleteControls": [],
+    "achievementOnEdit": "150.0%",
+    "enterKeyIntent": "intent=save_draft",
+    "lastButtonIntent": "intent=submit",
+    "lastButtonResponseStatus": "draft",
+    "lastButtonResponse": {
+      "success": true,
+      "message": "Data kinerja berhasil diperbarui.",
+      "performance_percentage": 150,
+      "validation_errors": [
+        "Nilai pengukuran melebihi batas maksimum 100."
+      ],
+      "errors": null
+    },
+    "lastButtonOutcome": {
+      "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+      "alert": "Perubahan disimpan sebagai draf. Pengiriman validasi menunggu hasil validasi yang bersih.\nNilai pengukuran melebihi batas maksimum 100.",
+      "stateLines": [
+        "Perubahan disimpan sebagai draf. Pengiriman validasi menunggu hasil validasi yang bersih.",
+        "Hasil validasi tersimpan dari penyimpanan terakhir",
+        "Simpan Draft",
+        "Kirim Validasi"
+      ]
+    },
+    "uploadFileEntries": [
+      "evidence_files[]=<File bukti-008.pdf>"
+    ],
+    "uploadResponseStatus": "draft",
+    "states": {
+      "pendingCleanup": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alertClass": "alert alert-success mb-3",
+        "alert": "Draf berhasil disimpan.\nNilai pengukuran melebihi batas maksimum 100.\nPenghapusan berkas bukti belum selesai dan akan dicoba ulang secara terkendali.",
+        "linkHref": null,
+        "buttonsEnabled": true
+      },
+      "rejected422": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alertClass": "alert alert-danger mb-3",
+        "alert": "Permintaan tidak valid.\nNilai pengukuran wajib diisi.",
+        "linkHref": null,
+        "buttonsEnabled": true
+      },
+      "forbidden403": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alertClass": "alert alert-warning mb-3",
+        "alert": "This action is unauthorized.\nLihat detail data",
+        "linkHref": "http://127.0.0.1:8199/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956",
+        "buttonsEnabled": true
+      },
+      "failed500": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alertClass": "alert alert-danger mb-3",
+        "alert": "Hasil penyimpanan tidak diketahui.",
+        "linkHref": null,
+        "buttonsEnabled": true
+      },
+      "expired419": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956/edit",
+        "alertClass": "alert alert-danger mb-3",
+        "alert": "Terjadi kesalahan saat memperbarui data kinerja.",
+        "linkHref": null,
+        "buttonsEnabled": true
+      },
+      "submitted": {
+        "url": "/sakip/data-collection/01a253ae-0a9d-71c2-b59b-fd542766d956?stub=submitted",
+        "alertClass": null,
+        "alert": null,
+        "linkHref": null,
+        "buttonsEnabled": true
+      }
+    }
+  }
+}

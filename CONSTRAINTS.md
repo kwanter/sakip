@@ -52,6 +52,17 @@
 >
 > **`CON-002-DEBT` (closed 2026-12-07).** Full-suite PCOV/Clover line coverage for `app/Http/Controllers/Sakip/DataCollectionController.php` rose from **727/1 019 (71.34 %)** to **830/1 019 (81.45 %)**. The controller meets the 75 % floor and the 80 % target. `DataCollectionImportAndValidationTest` exercises bulk CSV request validation, partial import, duplicate preservation, and import audit logging through the HTTP route.
 >
+> **`CON-003-DEBT` (opened 2026-12-08, owner decision).** Three files Phase 1 of
+> `plan/plan-evidence-integrity-locking.md` touches stay below the 75 % per-file
+> floor, measured with PCOV at `bae54a9` against merge base `6e2998c`:
+> `app/Http/Middleware/SecureFileUploadMiddleware.php` **58.29 % → 58.52 %**,
+> `app/Services/DataValidationService.php` **7.06 % → 7.06 %**, and
+> `app/Services/EvidenceDocumentService.php` **7.74 % → 14.12 %**. All three fall
+> under outcome 2: the debt predates the slice and no change lowers it. This is
+> a register entry only. The floor stays at 75 %, the obligation not to lower
+> these files further stands, and closing the entry requires per-file coverage
+> at or above the floor.
+>
 > **What this record does not do.** It does not lower any threshold, does not redefine the target or floor, does not change the whole-`app/` ratchet, and does not retroactively approve the TASK-211 note in `plan-refactor-ego-browser-audit-remediation-1.0.md` that reported changed-line coverage as "complete". That note is corrected under TASK-315. §3 rule 5 remains in force.
 
 ## 2. Verification Commands

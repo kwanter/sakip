@@ -234,7 +234,8 @@ graph TD
   English string; field errors are localized by the lang files. Translating it
   would change the other upload routes' messages, so it is left for an owner
   decision.
-- [ ] **COMMIT:** `fix(data-collection): validate PUT uploads after authority`.
+- [x] **COMMIT:** `fix(data-collection): validate PUT uploads after authority`.
+  Committed as `f857e4f`.
 
 #### Ticket-004: Remove authorized evidence after a real commit
 
@@ -462,7 +463,8 @@ graph TD
   UUIDs, no obsolete controls, achievement `150.0%` equals the save result,
   an upload travels as `evidence_files[]`, and the pending-cleanup, 422,
   403, 500, 419 and submitted states render as specified (`/tmp/sakip-008-browser.json`).
-- [ ] **COMMIT:** `fix(data-collection): align edit form with update contract`.
+- [x] **COMMIT:** `fix(data-collection): align edit form with update contract`.
+  Committed as `21272cc`, pushed.
 
 #### Ticket-009: Verify concurrent updates on a real engine
 
@@ -503,11 +505,20 @@ graph TD
   25.99 s. Evidence with barrier timings, lock modes and the writer
   snapshot: `/tmp/sakip-009-ordering-evidence.json`. The review endpoints
   stay unqualified (spec 4.7).
-- [ ] **COMMIT:** `test(evidence): qualify PUT ordering on a real engine`.
+- [x] **COMMIT:** `test(evidence): qualify PUT ordering on a real engine`.
+  Committed as `bae54a9`, pushed; the PR-Agent gate could not run (timeout) at
+  commit and at push, so this commit is unreviewed.
 
-- [ ] **VERIFY PHASE 1:** Run the full quality gates in Section 6, including
+- [x] **VERIFY PHASE 1:** Run the full quality gates in Section 6, including
   real-commit, editable browser and real-engine evidence. Handoff the complete
   PUT flow, its audit records and the covered failure outcomes.
+  Verified 2026-12-08 at `bae54a9`: Unit 90 passed (1.97 s), full suite 680
+  passed (27.28 s), Pint, `composer validate`, `npm audit`, `vite build` clean,
+  five pre-existing `composer audit` advisories (lock unchanged), coverage
+  ratchet 39.63 % to 40.58 % with no per-file A-102 lowering, zero new
+  suppressions. Record: `docs/evidence-integrity-phase1-verification.md`; handoff:
+  `docs/handoff-evidence-integrity-put-flow.md`; artifacts under
+  `docs/evidence/evidence-integrity-phase1/`.
 - [ ] **APPROVAL PHASE 1:** Wait for the owner's approval before Phase 2.
 
 ### Phase 2: Locked read-only experience
@@ -550,19 +561,19 @@ graph TD
 
 ## 6. Final Floor-Guard Gate
 
-- [ ] Record `php artisan test --testsuite=Unit` and
+- [x] Record `php artisan test --testsuite=Unit` and
   `php artisan test --profile`, with zero failed or skipped tests. Compare
   the measured full-suite time with the `< 25 s` target and `< 30 s` floor.
-- [ ] Run `composer validate --strict --no-check-all`,
+- [x] Run `composer validate --strict --no-check-all`,
   `./vendor/bin/pint --test --no-interaction`, `composer audit --locked`,
   `npm audit --omit=dev` and `npm run build` as specified by the upstream gate.
-- [ ] Run `php artisan test --coverage` with instrumentation. Compare the
+- [x] Run `php artisan test --coverage` with instrumentation. Compare the
   whole-application baseline and per-file A-102 requirements separately.
   Report 80% target and 75% floor for changed files where applicable under
   A-102. Capture before/after figures. Derive no branch coverage from PCOV.
-- [ ] Check Floor-Guard, including zero new suppressions, removed assertions
+- [x] Check Floor-Guard, including zero new suppressions, removed assertions
   or skipped regressions. Confirm new public seams in `docs/ARCHITECTURE.md`.
-- [ ] Keep reproducible browser traces, real-commit/rollback and lost-commit
+- [x] Keep reproducible browser traces, real-commit/rollback and lost-commit
   evidence, and each required engine's qualification results. Runtime and
   browser checks use disposable test data. Record OPS-001 separately.
 

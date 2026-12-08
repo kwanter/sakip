@@ -1,0 +1,46 @@
+{
+    "engine": "MySQL 8.0.46",
+    "php": "8.3.37",
+    "cases": {
+        "writer_first": {
+            "put_waited_seconds": 0.06,
+            "put_status": 403,
+            "waiting_locks": [
+                {
+                    "object": "performance_data",
+                    "mode": "X,REC_NOT_GAP",
+                    "status": "WAITING"
+                }
+            ]
+        },
+        "put_first": {
+            "put_waited_seconds": 0.057,
+            "later_writer_waited_seconds": 0.002,
+            "put_status": 200,
+            "later_writer_snapshot": {
+                "status": "draft",
+                "actual_value": 85,
+                "notes": "PUT committed first",
+                "evidence": [
+                    "bukti-a.pdf",
+                    "bukti-b.pdf",
+                    "e3.pdf"
+                ],
+                "update_audits": 1,
+                "bytes_present": true
+            }
+        },
+        "put_vs_put": {
+            "second_waited_seconds": 0.059,
+            "statuses": [
+                200,
+                200
+            ]
+        },
+        "stale_instance": {
+            "refused_with": "Data terkunci; perubahan tidak diizinkan."
+        }
+    },
+    "database": "sakip_ordering_mysql",
+    "recorded_at": "2026-12-08T05:29:51+00:00"
+}
