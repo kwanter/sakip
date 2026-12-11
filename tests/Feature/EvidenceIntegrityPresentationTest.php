@@ -171,7 +171,7 @@ class EvidenceIntegrityPresentationTest extends EvidenceIntegrityTestCase
 
     public function test_saved_server_errors_are_rendered_on_the_next_edit(): void
     {
-        [$collector, $record] = $this->draftWithDocuments();
+        [$collector, $record] = $this->draftWithDocuments(withoutValidationDate: true);
 
         $this->actingAs($collector)
             ->putJson(route('sakip.data-collection.update', $record), ['actual_value' => 150, 'intent' => 'submit'])
@@ -193,7 +193,7 @@ class EvidenceIntegrityPresentationTest extends EvidenceIntegrityTestCase
      *
      * @return array{User, PerformanceData, Instansi, PerformanceIndicator}
      */
-    private function draftWithDocuments(string $actor = 'collector'): array
+    private function draftWithDocuments(string $actor = 'collector', bool $withoutValidationDate = false): array
     {
         Permission::findOrCreate('view-performance-data', 'web');
         Permission::findOrCreate('edit-own-data-submissions', 'web');
@@ -211,6 +211,7 @@ class EvidenceIntegrityPresentationTest extends EvidenceIntegrityTestCase
             'status' => 'draft',
             'created_by' => $owner->id,
             'submitted_by' => $owner->id,
+            ...($withoutValidationDate ? ['validated_at' => null] : []),
         ]);
 
         foreach (['bukti-a.pdf', 'bukti-b.pdf'] as $name) {
