@@ -1,0 +1,25 @@
+tests/Unit/FeatureSuiteSetupTimingExtensionTest.php
+  s_62bf7663d11e49::t_e09f21dba1c4ca 38
+  s_62bf7663d11e49::t_f7e715ee4d4aaf 1-14,16-37,39-43,45-71,73-157
+  s_62bf7663d11e49::t_536b419fa84c46 15,44,72
+tests/Support/FeatureSuiteSetupTimingExtension.php
+  s_62bf7663d11e49::t_40c17018a602c7 1-37,39-306,308-320,322-345,347-357,359-369,371-376
+  s_62bf7663d11e49::t_536b419fa84c46 38,307,321,346,358,370
+  s_62bf7663d11e49::t_01616653f5ff75 377-378
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8cb1aa243a974115576ef3be736d01d802347ae9",
+  "prompts": {},
+  "sessions": {
+    "s_62bf7663d11e49": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a259d2-eb30-7652-a19c-db635fb64bbb",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
