@@ -40,17 +40,18 @@ class AdminAccessDelegationTest extends TestCase
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
 
+        $permissions = [];
         foreach (['admin.dashboard', 'manage-users', 'manage-roles', self::INHERITED_PERMISSION, self::SENSITIVE_PERMISSION] as $name) {
-            Permission::findOrCreate($name, 'web');
+            $permissions[$name] = Permission::findOrCreate($name, 'web');
         }
 
         $institution = Instansi::factory()->create();
         $this->baselineRole = Role::create(['name' => 'Slice 2 Baseline Role', 'guard_name' => 'web']);
-        $this->baselineRole->givePermissionTo(self::INHERITED_PERMISSION);
+        $this->baselineRole->givePermissionTo($permissions[self::INHERITED_PERMISSION]);
         $this->allowedRole = Role::create(['name' => 'Slice 2 Allowed Role', 'guard_name' => 'web']);
-        $this->allowedRole->givePermissionTo(['manage-users', self::INHERITED_PERMISSION]);
+        $this->allowedRole->givePermissionTo([$permissions['manage-users'], $permissions[self::INHERITED_PERMISSION]]);
         $this->privilegedRole = Role::create(['name' => 'Slice 2 Privileged Role', 'guard_name' => 'web']);
-        $this->privilegedRole->givePermissionTo(self::SENSITIVE_PERMISSION);
+        $this->privilegedRole->givePermissionTo($permissions[self::SENSITIVE_PERMISSION]);
 
         $this->manager = User::factory()->create([
             'email_verified_at' => now(),
