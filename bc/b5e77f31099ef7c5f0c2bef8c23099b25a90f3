@@ -1,0 +1,14 @@
+tests/Feature/AdminAccessDelegationTest.php
+  h_00672522f4dbdd 43,45,50,52,54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bcb5e77f31099ef7c5f0c2bef8c23099b25a90f3",
+  "prompts": {},
+  "humans": {
+    "h_00672522f4dbdd": {
+      "author": "ragrin <kwanterpepen@gmail.com>"
+    }
+  }
+}
